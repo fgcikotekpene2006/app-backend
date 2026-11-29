@@ -99,6 +99,36 @@ Rules (enforced by `eslint.config.js` where possible):
 - Errors are `HttpError(status, code, message)`, rendered by
   `error-handler.ts` as `{ error: { code, message, details } }`.
 
+### Caching
+
+`src/lib/cache.ts` exports a small `CacheStore` interface (`get`/`set`/
+`delete`/`deleteByPrefix`) plus a `cached(key, ttlSeconds, compute)` helper,
+backed today by `InMemoryCacheStore` — a plain `Map` with TTL expiry. It's
+applied to the routes that are both hit hardest and most expensive to
+compute:
+
+| What                       | Key                         | TTL | Invalidated by                                                 |
+| -------------------------- | --------------------------- | --- | -------------------------------------------------------------- |
+| `req.member` (role/status) | `member:<userId>`           | 60s | `invalidateMemberCache` (membership approval)                  |
+| `GET /me`                  | `me:<userId>`               | 30s | `PATCH /me`, membership approval                               |
+| `GET /members`             | `members:list:<json query>` | 30s | any `PATCH /me`, membership approval                           |
+| `GET /members/:id`         | `members:detail:<id>`       | 30s | same                                                           |
+| `GET /feed`                | `feed:<viewerId>:<tab>`     | 30s | none yet — nothing can create a post until `POST /posts` ships |
+
+Cache keys shared across modules (member/me/members) live in the
+module-free `src/lib/cache-keys.ts`, not inside any one module, since
+invalidating them is a cross-cutting concern. Member-list and member-detail
+caching happens on the _pre-privacy-filter_ repository result — the key
+never depends on the viewer, and `applyVisibility` always re-runs fresh
+against whatever the cache returns.
+
+This is intentionally a single-process, in-memory cache for now — there's
+only one instance of this API running and nothing needs coherence across
+processes. Once that changes (horizontal scaling, or a cache that should
+survive a restart), swap the `cache` singleton in `src/lib/cache.ts` for a
+`RedisCacheStore` backed by `@upstash/redis` implementing the same
+`CacheStore` interface; no call site has to change.
+
 ### Adding a module
 
 1. Add the module to `architecture.modules` conceptually (there's no code

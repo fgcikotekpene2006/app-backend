@@ -1,11 +1,15 @@
 import type { NextFunction, Request, Response } from 'express';
 
-import { prisma } from '../lib/prisma.js';
+import { cache, cached } from '../lib/cache.js';
 import { HttpError } from '../lib/http-error.js';
+import { prisma } from '../lib/prisma.js';
 import type { MemberContext } from '../types/express.js';
 
-const CACHE_TTL_MS = 60_000;
-const cache = new Map<string, { value: MemberContext; expiresAt: number }>();
+const MEMBER_CACHE_TTL_SECONDS = 60;
+
+function memberCacheKey(userId: string): string {
+  return `member:${userId}`;
+}
 
 async function fetchMember(userId: string): Promise<MemberContext> {
   const [profile, roleRows] = await Promise.all([
@@ -20,19 +24,13 @@ async function fetchMember(userId: string): Promise<MemberContext> {
   };
 }
 
-async function loadMemberCached(userId: string): Promise<MemberContext> {
-  const cached = cache.get(userId);
-  if (cached && cached.expiresAt > Date.now()) {
-    return cached.value;
-  }
-  const value = await fetchMember(userId);
-  cache.set(userId, { value, expiresAt: Date.now() + CACHE_TTL_MS });
-  return value;
+function loadMemberCached(userId: string): Promise<MemberContext> {
+  return cached(memberCacheKey(userId), MEMBER_CACHE_TTL_SECONDS, () => fetchMember(userId));
 }
 
 /** Invalidates the cached member record, e.g. right after a role or status change. */
-export function invalidateMemberCache(userId: string): void {
-  cache.delete(userId);
+export async function invalidateMemberCache(userId: string): Promise<void> {
+  await cache.delete(memberCacheKey(userId));
 }
 
 function isGetMe(req: Request): boolean {

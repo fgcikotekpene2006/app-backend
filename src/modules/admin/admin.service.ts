@@ -1,9 +1,15 @@
 import { approvedTemplate, rejectedTemplate } from '../../lib/email/templates/index.js';
 import { getEmailById } from '../../lib/auth-users.js';
 import { logActivity } from '../../lib/audit.js';
+import { cache } from '../../lib/cache.js';
 import { HttpError } from '../../lib/http-error.js';
 import { send } from '../../lib/queue.js';
 import { invalidateMemberCache } from '../../middleware/load-member.js';
+import {
+  MEMBERS_LIST_CACHE_PREFIX,
+  memberDetailCacheKey,
+  meCacheKey,
+} from '../../lib/cache-keys.js';
 import * as adminRepository from './admin.repository.js';
 import type { ReviewRequestBody } from './admin.schemas.js';
 
@@ -37,7 +43,15 @@ export async function reviewMembershipRequest(
       reviewerId,
       body.note,
     );
-    invalidateMemberCache(request.userId);
+    await Promise.all([
+      invalidateMemberCache(request.userId),
+      cache.delete(meCacheKey(request.userId)),
+      cache.delete(memberDetailCacheKey(request.userId)),
+      // Approval is the only thing that can change which members a search
+      // matches (status: pending -> active), so every cached search page
+      // is potentially stale now.
+      cache.deleteByPrefix(MEMBERS_LIST_CACHE_PREFIX),
+    ]);
     await logActivity(reviewerId, 'membership.approved', 'membership_request', requestId, false);
 
     const email = await getEmailById(request.userId);

@@ -1,3 +1,4 @@
+import { cached } from '../../lib/cache.js';
 import { HttpError } from '../../lib/http-error.js';
 import type { Viewer } from '../../lib/privacy.js';
 import * as feedRepository from './feed.repository.js';
@@ -17,6 +18,19 @@ const TAB_KINDS: Record<FeedQuery['tab'], PostKindFilter> = {
   events: ['event'],
   news: ['announcement', 'update'],
 };
+
+// The feed is one of the most-hit routes and the most expensive to
+// compute (two extra queries for the viewer's own context, plus scoring
+// up to 200 candidate posts), so the ranked result is cached per
+// viewer+tab. There's no invalidation hook yet because nothing can
+// create a post (POST /posts is still a 501 stub) — once it isn't, that
+// path needs to drop this cache for the post's likely audience, or at
+// minimum for its own author.
+const FEED_CACHE_TTL_SECONDS = 30;
+
+function feedCacheKey(viewerId: string, tab: FeedQuery['tab']): string {
+  return `feed:${viewerId}:${tab}`;
+}
 
 /**
  * "For you" ranking weights: official/pinned content always surfaces,
@@ -69,7 +83,7 @@ function scorePost(post: CandidatePost, viewer: ViewerFeedContext): number {
   return score;
 }
 
-export async function getFeed(viewer: Viewer, query: FeedQuery) {
+async function computeFeed(viewer: Viewer, query: FeedQuery) {
   const [context, posts] = await Promise.all([
     feedRepository.findViewerFeedContext(viewer.id),
     feedRepository.findCandidatePosts(TAB_KINDS[query.tab]),
@@ -86,6 +100,12 @@ export async function getFeed(viewer: Viewer, query: FeedQuery) {
       isOfficial: post.isOfficial,
       isPinned: post.isPinned,
     }));
+}
+
+export function getFeed(viewer: Viewer, query: FeedQuery) {
+  return cached(feedCacheKey(viewer.id, query.tab), FEED_CACHE_TTL_SECONDS, () =>
+    computeFeed(viewer, query),
+  );
 }
 
 export function createPost(_viewer: Viewer, _body: CreatePostBody): never {

@@ -1,8 +1,19 @@
 import { getEmailsByIds } from '../../lib/auth-users.js';
+import { cached } from '../../lib/cache.js';
+import { memberDetailCacheKey, MEMBERS_LIST_CACHE_PREFIX } from '../../lib/cache-keys.js';
 import { HttpError } from '../../lib/http-error.js';
 import { applyVisibility, type Viewer } from '../../lib/privacy.js';
 import * as membersRepository from './members.repository.js';
 import type { ListMembersQuery, MemberSummary } from './members.schemas.js';
+
+const MEMBERS_CACHE_TTL_SECONDS = 30;
+
+function listMembersCacheKey(query: ListMembersQuery): string {
+  // Cached pre-privacy-filter, so the key must depend only on the query,
+  // never on the viewer — applyVisibility runs fresh on every request
+  // against whatever this returns, cached or not.
+  return `${MEMBERS_LIST_CACHE_PREFIX}${JSON.stringify(query)}`;
+}
 
 function toSummary(
   profile: Awaited<ReturnType<typeof membersRepository.findMemberById>>,
@@ -36,7 +47,9 @@ export async function listMembers(
   viewer: Viewer,
   query: ListMembersQuery,
 ): Promise<MemberSummary[]> {
-  const profiles = await membersRepository.findMembers(query);
+  const profiles = await cached(listMembersCacheKey(query), MEMBERS_CACHE_TTL_SECONDS, () =>
+    membersRepository.findMembers(query),
+  );
   const emailsById = await getEmailsByIds(profiles.map((p) => p.id));
 
   return profiles.map((profile) =>
@@ -45,7 +58,9 @@ export async function listMembers(
 }
 
 export async function getMember(viewer: Viewer, id: string): Promise<MemberSummary> {
-  const profile = await membersRepository.findMemberById(id);
+  const profile = await cached(memberDetailCacheKey(id), MEMBERS_CACHE_TTL_SECONDS, () =>
+    membersRepository.findMemberById(id),
+  );
   if (!profile || profile.status !== 'active') {
     throw HttpError.notFound('Member not found');
   }

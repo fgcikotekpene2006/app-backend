@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const hiddenPhoneProfile = {
   id: 'target-member',
@@ -29,6 +29,14 @@ vi.mock('./members.repository.js', () => ({
 }));
 
 const { getMember, listMembers } = await import('./members.service.js');
+const membersRepository = await import('./members.repository.js');
+
+// Mock call history otherwise accumulates across tests in this file
+// (the cache itself is cleared globally — see tests/setup.ts — but these
+// vi.fn() call counts are not).
+afterEach(() => {
+  vi.clearAllMocks();
+});
 
 describe('members.service privacy filtering', () => {
   it('GET /members never returns a field whose visibility is hidden', async () => {
@@ -53,5 +61,39 @@ describe('members.service privacy filtering', () => {
     const staff = { id: 'admin-1', roles: ['admin'] as const };
     const member = await getMember(staff, 'target-member');
     expect(member).toHaveProperty('phone', '+2340000000');
+  });
+});
+
+describe('members.service caching', () => {
+  const viewer = { id: 'someone-else', roles: ['member'] as const };
+
+  it('caches listMembers: a repeated identical query does not hit the repository again', async () => {
+    await listMembers(viewer, {});
+    await listMembers(viewer, {});
+    expect(membersRepository.findMembers).toHaveBeenCalledTimes(1);
+  });
+
+  it('a different query is a separate cache entry and does hit the repository', async () => {
+    await listMembers(viewer, {});
+    await listMembers(viewer, { q: 'jane' });
+    expect(membersRepository.findMembers).toHaveBeenCalledTimes(2);
+  });
+
+  it('caches getMember: a repeated lookup of the same id does not hit the repository again', async () => {
+    await getMember(viewer, 'target-member');
+    await getMember(viewer, 'target-member');
+    expect(membersRepository.findMemberById).toHaveBeenCalledTimes(1);
+  });
+
+  it('the cache is shared across viewers — privacy filtering still runs fresh per call', async () => {
+    const self = { id: 'target-member', roles: ['member'] as const };
+
+    const forStranger = await getMember(viewer, 'target-member');
+    const forSelf = await getMember(self, 'target-member');
+
+    // Same cached row, but applyVisibility ran again for each viewer.
+    expect(membersRepository.findMemberById).toHaveBeenCalledTimes(1);
+    expect(forStranger).not.toHaveProperty('phone');
+    expect(forSelf).toHaveProperty('phone', '+2340000000');
   });
 });

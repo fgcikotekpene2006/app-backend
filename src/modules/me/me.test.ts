@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { HttpError } from '../../lib/http-error.js';
 
@@ -33,6 +33,13 @@ vi.mock('./me.repository.js', () => ({
 const { getMe, updateMe } = await import('./me.service.js');
 const meRepository = await import('./me.repository.js');
 
+// Mock call history otherwise accumulates across tests in this file
+// (the cache itself is cleared globally — see tests/setup.ts — but these
+// vi.fn() call counts are not).
+afterEach(() => {
+  vi.clearAllMocks();
+});
+
 describe('me.service', () => {
   it('getMe joins email and shapes the profile', async () => {
     const profile = await getMe('u1');
@@ -47,5 +54,22 @@ describe('me.service', () => {
   it('updateMe writes through the repository then re-reads', async () => {
     await updateMe('u1', { fullName: 'Jane D.' });
     expect(meRepository.updateProfile).toHaveBeenCalledWith('u1', { fullName: 'Jane D.' });
+  });
+
+  it('caches getMe: a second call within the TTL does not hit the repository again', async () => {
+    await getMe('u1');
+    await getMe('u1');
+    expect(meRepository.findProfileById).toHaveBeenCalledTimes(1);
+  });
+
+  it('updateMe invalidates the cache instead of serving stale data afterwards', async () => {
+    await getMe('u1'); // populates the cache
+    await updateMe('u1', { fullName: 'Jane D.' }); // must invalidate, then refill with fresh data
+    await getMe('u1'); // should be served from updateMe's refill, not re-fetch
+
+    // 1 (first getMe) + 1 (updateMe's internal re-read) = 2, never 1 (which
+    // would mean updateMe served the pre-update cached value) or 3 (which
+    // would mean the final getMe missed the cache updateMe just filled).
+    expect(meRepository.findProfileById).toHaveBeenCalledTimes(2);
   });
 });

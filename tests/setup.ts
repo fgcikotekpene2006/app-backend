@@ -2,6 +2,10 @@
 // fully-synthetic environment so src/config/env.ts validation passes
 // without a real Supabase project or database.
 
+import { afterEach } from 'vitest';
+
+import { cache, type InMemoryCacheStore } from '../src/lib/cache.js';
+
 process.env.NODE_ENV ??= 'test';
 process.env.PORT ??= '4000';
 process.env.APP_URL ??= 'http://localhost:3000';
@@ -28,3 +32,12 @@ export const FAKE_MEMBERS: Record<string, FakeMember> = {
   'suspended-user': { id: 'suspended-user', status: 'suspended', roles: ['member'] },
   'admin-user': { id: 'admin-user', status: 'active', roles: ['admin'] },
 };
+
+// src/lib/cache.ts's singleton is real (not mocked) in every test file, so
+// a cached value from one test can otherwise leak into the next test that
+// happens to compute the same cache key against different mocked data.
+// Clearing it globally here means no individual test file has to
+// remember to do this itself.
+afterEach(() => {
+  (cache as InMemoryCacheStore).clear();
+});
