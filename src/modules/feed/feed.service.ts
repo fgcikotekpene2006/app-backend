@@ -1,5 +1,6 @@
-import { cached } from '../../lib/cache.js';
+import { cache, cached } from '../../lib/cache.js';
 import { HttpError } from '../../lib/http-error.js';
+import { can } from '../../lib/permissions.js';
 import type { Viewer } from '../../lib/privacy.js';
 import * as feedRepository from './feed.repository.js';
 import type { ViewerFeedContext } from './feed.repository.js';
@@ -8,6 +9,8 @@ import type {
   CreatePostBody,
   CreateReportBody,
   FeedQuery,
+  Post,
+  ReportResult,
 } from './feed.schemas.js';
 
 type CandidatePost = Awaited<ReturnType<typeof feedRepository.findCandidatePosts>>[number];
@@ -22,10 +25,7 @@ const TAB_KINDS: Record<FeedQuery['tab'], PostKindFilter> = {
 // The feed is one of the most-hit routes and the most expensive to
 // compute (two extra queries for the viewer's own context, plus scoring
 // up to 200 candidate posts), so the ranked result is cached per
-// viewer+tab. There's no invalidation hook yet because nothing can
-// create a post (POST /posts is still a 501 stub) — once it isn't, that
-// path needs to drop this cache for the post's likely audience, or at
-// minimum for its own author.
+// viewer+tab. createPost below invalidates it wholesale on new content.
 const FEED_CACHE_TTL_SECONDS = 30;
 
 function feedCacheKey(viewerId: string, tab: FeedQuery['tab']): string {
@@ -108,8 +108,44 @@ export function getFeed(viewer: Viewer, query: FeedQuery) {
   );
 }
 
-export function createPost(_viewer: Viewer, _body: CreatePostBody): never {
-  throw HttpError.notImplemented('POST /posts is not implemented yet');
+/**
+ * Posting an `announcement` requires the `publish` permission — anyone
+ * can post a memory/update/opportunity, but only staff can make something
+ * look like an official announcement (isOfficial is never client-set).
+ */
+export async function createPost(viewer: Viewer, body: CreatePostBody): Promise<Post> {
+  if (body.kind === 'announcement' && !can(viewer.roles, 'publish')) {
+    throw HttpError.forbidden('FORBIDDEN', 'Only staff can post an announcement');
+  }
+
+  if (body.eventId) {
+    const exists = await feedRepository.eventExists(body.eventId);
+    if (!exists) {
+      throw HttpError.badRequest('eventId does not reference an existing event');
+    }
+  }
+
+  const post = await feedRepository.createPost({
+    authorId: viewer.id,
+    kind: body.kind,
+    body: body.body,
+    eventId: body.eventId ?? null,
+    isOfficial: body.kind === 'announcement',
+  });
+
+  // New content can change anyone's "for you" feed; nothing targets which
+  // viewers' cached feeds specifically, so drop them all rather than let
+  // every feed sit stale until its own 30s TTL happens to expire.
+  await cache.deleteByPrefix('feed:');
+
+  return {
+    id: post.id,
+    authorId: post.authorId,
+    kind: post.kind,
+    body: post.body,
+    isOfficial: post.isOfficial,
+    isPinned: post.isPinned,
+  };
 }
 
 /**
@@ -178,6 +214,19 @@ export async function createComment(
   };
 }
 
-export function createReport(_viewer: Viewer, _body: CreateReportBody): never {
-  throw HttpError.notImplemented('POST /reports is not implemented yet');
+export async function createReport(viewer: Viewer, body: CreateReportBody): Promise<ReportResult> {
+  const report = await feedRepository.createReport({
+    targetType: body.targetType,
+    targetId: body.targetId,
+    reporterId: viewer.id,
+    reason: body.reason,
+    details: body.details ?? null,
+  });
+
+  return {
+    id: report.id,
+    targetType: report.targetType,
+    targetId: report.targetId,
+    status: report.status,
+  };
 }

@@ -23,6 +23,7 @@ export const duesItemSchema = registry.register(
     amountKobo: z.string(),
   }),
 );
+export type DuesItem = z.infer<typeof duesItemSchema>;
 
 export const paymentSchema = registry.register(
   'Payment',
@@ -32,6 +33,7 @@ export const paymentSchema = registry.register(
     status: z.enum(['pending', 'confirmed', 'rejected']),
   }),
 );
+export type Payment = z.infer<typeof paymentSchema>;
 
 export const duesResponseSchema = registry.register(
   'DuesResponse',

@@ -9,26 +9,35 @@ import type {
   SignUploadBody,
 } from './gallery.schemas.js';
 
-export function listAlbums(req: Request, _res: Response): void {
-  galleryService.listAlbums(viewerFromReq(req), req.query as AlbumsQuery);
+export async function listAlbums(req: Request, res: Response): Promise<void> {
+  const albums = await galleryService.listAlbums(viewerFromReq(req), req.query as AlbumsQuery);
+  res.json({ albums });
 }
 
-export function listAlbumPhotos(req: Request, _res: Response): void {
-  galleryService.listAlbumPhotos(viewerFromReq(req), req.params.id as string);
+export async function listAlbumPhotos(req: Request, res: Response): Promise<void> {
+  const photos = await galleryService.listAlbumPhotos(viewerFromReq(req), req.params.id as string);
+  res.json({ photos });
 }
 
-export function signUpload(req: Request, _res: Response): void {
-  galleryService.signUpload(viewerFromReq(req), req.body as SignUploadBody);
+export async function signUpload(req: Request, res: Response): Promise<void> {
+  const signed = await galleryService.signUpload(viewerFromReq(req), req.body as SignUploadBody);
+  res.json(signed);
 }
 
-export function createPhoto(req: Request, _res: Response): void {
-  galleryService.createPhoto(viewerFromReq(req), req.body as CreatePhotoBody);
+export async function createPhoto(req: Request, res: Response): Promise<void> {
+  const photo = await galleryService.createPhoto(viewerFromReq(req), req.body as CreatePhotoBody);
+  res.status(201).json(photo);
 }
 
-export function listMemories(req: Request, _res: Response): void {
-  galleryService.listMemories(viewerFromReq(req));
+export async function listMemories(req: Request, res: Response): Promise<void> {
+  const memories = await galleryService.listMemories(viewerFromReq(req));
+  res.json({ memories });
 }
 
-export function createMemory(req: Request, _res: Response): void {
-  galleryService.createMemory(viewerFromReq(req), req.body as CreateMemoryBody);
+export async function createMemory(req: Request, res: Response): Promise<void> {
+  const memory = await galleryService.createMemory(
+    viewerFromReq(req),
+    req.body as CreateMemoryBody,
+  );
+  res.status(201).json(memory);
 }

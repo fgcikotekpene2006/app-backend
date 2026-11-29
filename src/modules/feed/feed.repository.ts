@@ -101,3 +101,31 @@ export interface CreateCommentInput {
 export function createComment(data: CreateCommentInput) {
   return prisma.postComment.create({ data });
 }
+
+export function eventExists(eventId: string): Promise<boolean> {
+  return prisma.event.count({ where: { id: eventId } }).then((count) => count > 0);
+}
+
+export interface CreatePostInput {
+  authorId: string;
+  kind: PostKind;
+  body: string;
+  eventId: string | null;
+  isOfficial: boolean;
+}
+
+export function createPost(data: CreatePostInput) {
+  return prisma.post.create({ data });
+}
+
+export interface CreateReportInput {
+  targetType: string;
+  targetId: string;
+  reporterId: string;
+  reason: string;
+  details: string | null;
+}
+
+export function createReport(data: CreateReportInput) {
+  return prisma.report.create({ data });
+}

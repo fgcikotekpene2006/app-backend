@@ -1,8 +1,17 @@
 import type { Request, Response } from 'express';
 
-import { HttpError } from '../../lib/http-error.js';
 import * as adminService from './admin.service.js';
-import type { ReviewRequestBody } from './admin.schemas.js';
+import type {
+  AuditQuery,
+  PaymentsQuery,
+  PutSettingBody,
+  RecordPaymentBody,
+  ReviewBusinessBody,
+  ReviewPaymentBody,
+  ReviewReportBody,
+  ReviewRequestBody,
+  UpdateRolesBody,
+} from './admin.schemas.js';
 
 export async function reviewMembershipRequest(req: Request, res: Response): Promise<void> {
   const request = await adminService.reviewMembershipRequest(
@@ -13,24 +22,41 @@ export async function reviewMembershipRequest(req: Request, res: Response): Prom
   res.json(request);
 }
 
-export async function reviewBusiness(_req: Request, _res: Response): Promise<void> {
-  throw HttpError.notImplemented('PATCH /admin/businesses/:id is not implemented yet');
+export async function reviewBusiness(req: Request, res: Response): Promise<void> {
+  const result = await adminService.reviewBusiness(
+    req.auth!.userId,
+    req.params.id as string,
+    req.body as ReviewBusinessBody,
+  );
+  res.json(result);
 }
 
-export async function reviewReport(_req: Request, _res: Response): Promise<void> {
-  throw HttpError.notImplemented('PATCH /admin/reports/:id is not implemented yet');
+export async function reviewReport(req: Request, res: Response): Promise<void> {
+  const result = await adminService.reviewReport(
+    req.auth!.userId,
+    req.params.id as string,
+    req.body as ReviewReportBody,
+  );
+  res.json(result);
 }
 
-export async function listPayments(_req: Request, _res: Response): Promise<void> {
-  throw HttpError.notImplemented('GET /admin/payments is not implemented yet');
+export async function listPayments(req: Request, res: Response): Promise<void> {
+  const payments = await adminService.listPayments(req.query as PaymentsQuery);
+  res.json({ payments });
 }
 
-export async function recordPayment(_req: Request, _res: Response): Promise<void> {
-  throw HttpError.notImplemented('POST /admin/payments is not implemented yet');
+export async function recordPayment(req: Request, res: Response): Promise<void> {
+  const payment = await adminService.recordPayment(req.auth!.userId, req.body as RecordPaymentBody);
+  res.status(201).json(payment);
 }
 
-export async function updatePayment(_req: Request, _res: Response): Promise<void> {
-  throw HttpError.notImplemented('PATCH /admin/payments/:id is not implemented yet');
+export async function updatePayment(req: Request, res: Response): Promise<void> {
+  const payment = await adminService.reviewPayment(
+    req.auth!.userId,
+    req.params.id as string,
+    req.body as ReviewPaymentBody,
+  );
+  res.json(payment);
 }
 
 export async function exportPayments(req: Request, res: Response): Promise<void> {
@@ -38,18 +64,23 @@ export async function exportPayments(req: Request, res: Response): Promise<void>
   res.status(202).json({ jobId });
 }
 
-export async function updateRoles(_req: Request, _res: Response): Promise<void> {
-  throw HttpError.notImplemented('PATCH /admin/roles is not implemented yet');
+export async function updateRoles(req: Request, res: Response): Promise<void> {
+  const result = await adminService.updateRoles(req.auth!.userId, req.body as UpdateRolesBody);
+  res.json(result);
 }
 
-export async function getSettings(_req: Request, _res: Response): Promise<void> {
-  throw HttpError.notImplemented('GET /admin/settings is not implemented yet');
+export async function getSettings(_req: Request, res: Response): Promise<void> {
+  const settings = await adminService.getSettings();
+  res.json({ settings });
 }
 
-export async function putSettings(_req: Request, _res: Response): Promise<void> {
-  throw HttpError.notImplemented('PUT /admin/settings is not implemented yet');
+export async function putSettings(req: Request, res: Response): Promise<void> {
+  const { key, value } = req.body as PutSettingBody;
+  const settings = await adminService.putSetting(req.auth!.userId, key, value);
+  res.json({ settings });
 }
 
-export async function getAudit(_req: Request, _res: Response): Promise<void> {
-  throw HttpError.notImplemented('GET /admin/audit is not implemented yet');
+export async function getAudit(req: Request, res: Response): Promise<void> {
+  const entries = await adminService.getAudit(req.query as unknown as AuditQuery);
+  res.json({ entries });
 }

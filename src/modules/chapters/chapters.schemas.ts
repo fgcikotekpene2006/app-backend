@@ -21,8 +21,19 @@ export const chapterSchema = registry.register(
     kind: z.enum(['hq', 'active', 'diaspora', 'emerging']),
   }),
 );
+export type Chapter = z.infer<typeof chapterSchema>;
 
 export const chaptersResponseSchema = registry.register(
   'ChaptersResponse',
   z.object({ chapters: z.array(chapterSchema) }),
+);
+
+export const joinChapterResponseSchema = registry.register(
+  'JoinChapterResponse',
+  z.object({ joined: z.boolean() }),
+);
+
+export const homeChapterResponseSchema = registry.register(
+  'HomeChapterResponse',
+  z.object({ homeChapterId: z.string().uuid() }),
 );

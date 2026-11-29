@@ -4,7 +4,7 @@ import { BEARER_AUTH, registry } from '../../lib/openapi.js';
 import { requirePermission } from '../../middleware/require-permission.js';
 import { validate } from '../../middleware/validate.js';
 import * as duesController from './dues.controller.js';
-import { createPaymentBodySchema, duesResponseSchema } from './dues.schemas.js';
+import { createPaymentBodySchema, duesResponseSchema, paymentSchema } from './dues.schemas.js';
 
 export const duesRouter = Router();
 
@@ -16,7 +16,6 @@ registry.registerPath({
   security: BEARER_AUTH,
   responses: {
     200: { description: 'OK', content: { 'application/json': { schema: duesResponseSchema } } },
-    501: { description: 'Not implemented' },
   },
 });
 duesRouter.get('/dues', requirePermission('own_dues'), duesController.getDues);
@@ -24,11 +23,17 @@ duesRouter.get('/dues', requirePermission('own_dues'), duesController.getDues);
 registry.registerPath({
   method: 'post',
   path: '/payments',
-  description: 'Record a self-reported payment (status starts pending).',
+  description:
+    'Record a self-reported payment (status starts pending). bankRef is ' +
+    'unique — a duplicate submission is a 409, not a 500.',
   tags: ['dues'],
   security: BEARER_AUTH,
   request: { body: { content: { 'application/json': { schema: createPaymentBodySchema } } } },
-  responses: { 501: { description: 'Not implemented' } },
+  responses: {
+    201: { description: 'Created', content: { 'application/json': { schema: paymentSchema } } },
+    404: { description: 'Dues item not found' },
+    409: { description: 'bankRef already used by another payment' },
+  },
 });
 duesRouter.post(
   '/payments',

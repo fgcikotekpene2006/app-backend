@@ -27,6 +27,7 @@ export const connectionSchema = registry.register(
     status: z.enum(['requested', 'connected', 'declined']),
   }),
 );
+export type Connection = z.infer<typeof connectionSchema>;
 
 export const listConnectionsResponseSchema = registry.register(
   'ListConnectionsResponse',

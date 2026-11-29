@@ -138,17 +138,34 @@ survive a restart), swap the `cache` singleton in `src/lib/cache.ts` for a
    repository-boundary rule covers it.
 4. Export its router and wire it up in `src/routes.ts`.
 
-### What's stubbed
+### What's implemented
 
-Per the initial setup spec, only the following are fully implemented:
-auth (JWT verification), the permission matrix, the pending/suspended member
-gate, the privacy filter, request validation, error handling, the health
-check, and OpenAPI generation — plus the `me`, `members`, and the
-membership-approval (`PATCH /admin/requests/:id`) endpoints, since those are
-exercised directly by the acceptance tests. Every other module endpoint
-returns `501 Not Implemented` from its controller/service as a placeholder
-for future work; the routing, permission and OpenAPI wiring around each is
-already in place.
+Every endpoint across every module is implemented (56 endpoints, 43 paths —
+`pnpm openapi` + inspect `openapi.json` to confirm none still returns 501).
+Patterns applied consistently across all of them:
+
+- **Idempotency** where the action is naturally idempotent (likes, chapter
+  join/leave, event RSVP — all upserts) or where a replay shouldn't fail
+  (membership/business/report/payment review: replaying the same decision
+  returns the current state; a genuinely _conflicting_ decision is a 409).
+  Actions that aren't naturally idempotent (creating a post, comment, or
+  report) are documented as such in their OpenAPI description instead.
+- **Caching** on read-heavy endpoints (`members`, `feed`, `chapters`,
+  `events`, `albums`, `memories`, `businesses`, `activities`,
+  `dashboard`, ...) via `src/lib/cache.ts`, invalidated from whichever
+  write path can make them stale.
+- **Audit logging** via `src/lib/audit.ts` on every approval, payment
+  change, role change and moderation action, per the architecture rule.
+- Amounts stay integer kobo end-to-end (bigint in Prisma, string over the
+  wire, parsed back via `src/lib/money.ts`).
+- **Error handling**: every 404/400/403/409 is deliberate; a duplicate
+  `bankRef` or similar unique-constraint hit is a 409 via the global
+  Prisma-error mapping (`src/lib/prisma-errors.ts`), never a generic 500.
+
+Not yet built (genuinely out of scope, not stubbed): real-time chat, push
+notifications, card/online payments (see `fgc06-api.setup.json`'s
+`out_of_scope`) — and the actual Supabase project hookup (see
+`doc/TODO.md`), since none of this has run against a live database yet.
 
 ## Deploy
 

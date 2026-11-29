@@ -10,34 +10,49 @@ import type {
   UpdateEventBody,
 } from './events.schemas.js';
 
-export function listEvents(req: Request, _res: Response): void {
-  eventsService.listEvents(viewerFromReq(req), req.query as EventsQuery);
+export async function listEvents(req: Request, res: Response): Promise<void> {
+  const events = await eventsService.listEvents(viewerFromReq(req), req.query as EventsQuery);
+  res.json({ events });
 }
 
-export function createEvent(req: Request, _res: Response): void {
-  eventsService.createEvent(viewerFromReq(req), req.body as CreateEventBody);
+export async function createEvent(req: Request, res: Response): Promise<void> {
+  const event = await eventsService.createEvent(viewerFromReq(req), req.body as CreateEventBody);
+  res.status(201).json(event);
 }
 
-export function updateEvent(req: Request, _res: Response): void {
-  eventsService.updateEvent(
+export async function updateEvent(req: Request, res: Response): Promise<void> {
+  const event = await eventsService.updateEvent(
     viewerFromReq(req),
     req.params.id as string,
     req.body as UpdateEventBody,
   );
+  res.json(event);
 }
 
-export function rsvp(req: Request, _res: Response): void {
-  eventsService.rsvp(viewerFromReq(req), req.params.id as string, req.body as RsvpBody);
+export async function rsvp(req: Request, res: Response): Promise<void> {
+  const result = await eventsService.rsvp(
+    viewerFromReq(req),
+    req.params.id as string,
+    req.body as RsvpBody,
+  );
+  res.json(result);
 }
 
-export function getIcs(req: Request, _res: Response): void {
-  eventsService.getIcs(viewerFromReq(req), req.params.id as string);
+export async function getIcs(req: Request, res: Response): Promise<void> {
+  const ics = await eventsService.getIcs(viewerFromReq(req), req.params.id as string);
+  res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
+  res.send(ics);
 }
 
-export function listAnnouncements(req: Request, _res: Response): void {
-  eventsService.listAnnouncements(viewerFromReq(req));
+export async function listAnnouncements(req: Request, res: Response): Promise<void> {
+  const announcements = await eventsService.listAnnouncements(viewerFromReq(req));
+  res.json({ announcements });
 }
 
-export function createAnnouncement(req: Request, _res: Response): void {
-  eventsService.createAnnouncement(viewerFromReq(req), req.body as CreateAnnouncementBody);
+export async function createAnnouncement(req: Request, res: Response): Promise<void> {
+  const announcement = await eventsService.createAnnouncement(
+    viewerFromReq(req),
+    req.body as CreateAnnouncementBody,
+  );
+  res.status(201).json(announcement);
 }

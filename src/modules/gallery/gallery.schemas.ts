@@ -46,8 +46,50 @@ export const albumSchema = registry.register(
     category: z.enum(['school_days', 'reunions', 'projects']),
   }),
 );
+export type Album = z.infer<typeof albumSchema>;
 
 export const albumsResponseSchema = registry.register(
   'AlbumsResponse',
   z.object({ albums: z.array(albumSchema) }),
+);
+
+export const photoSchema = registry.register(
+  'Photo',
+  z.object({
+    id: z.string().uuid(),
+    albumId: z.string().uuid(),
+    storagePath: z.string(),
+    caption: z.string().nullable(),
+  }),
+);
+export type Photo = z.infer<typeof photoSchema>;
+
+export const photosResponseSchema = registry.register(
+  'PhotosResponse',
+  z.object({ photos: z.array(photoSchema) }),
+);
+
+export const signedUploadSchema = registry.register(
+  'SignedUpload',
+  z.object({
+    signedUrl: z.string(),
+    token: z.string(),
+    path: z.string(),
+  }),
+);
+export type SignedUpload = z.infer<typeof signedUploadSchema>;
+
+export const memorySchema = registry.register(
+  'Memory',
+  z.object({
+    id: z.string().uuid(),
+    body: z.string(),
+    createdAt: z.string().datetime(),
+  }),
+);
+export type Memory = z.infer<typeof memorySchema>;
+
+export const memoriesResponseSchema = registry.register(
+  'MemoriesResponse',
+  z.object({ memories: z.array(memorySchema) }),
 );

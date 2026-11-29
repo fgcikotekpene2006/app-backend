@@ -10,7 +10,10 @@ export const dashboardRouter = Router();
 registry.registerPath({
   method: 'get',
   path: '/dashboard',
-  description: 'Role-aware dashboard: counts, announcement, upcoming events, public activity.',
+  description:
+    'Role-aware dashboard: counts, announcement, upcoming events, public ' +
+    'activity. Staff with the approve permission additionally see a ' +
+    'pendingMembershipRequests count, and finance staff a pendingPayments count.',
   tags: ['dashboard'],
   security: BEARER_AUTH,
   responses: {
@@ -18,7 +21,6 @@ registry.registerPath({
       description: 'OK',
       content: { 'application/json': { schema: dashboardResponseSchema } },
     },
-    501: { description: 'Not implemented' },
   },
 });
 dashboardRouter.get('/dashboard', requirePermission('browse'), dashboardController.getDashboard);

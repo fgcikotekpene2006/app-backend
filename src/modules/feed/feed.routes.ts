@@ -13,6 +13,8 @@ import {
   feedResponseSchema,
   likePostResponseSchema,
   postIdParamSchema,
+  postSchema,
+  reportResultSchema,
 } from './feed.schemas.js';
 
 export const feedRouter = Router();
@@ -42,11 +44,17 @@ feedRouter.get(
 registry.registerPath({
   method: 'post',
   path: '/posts',
-  description: 'Create a post.',
+  description:
+    'Create a post. Posting kind "announcement" requires the publish ' +
+    'permission — isOfficial is never client-set.',
   tags: ['feed'],
   security: BEARER_AUTH,
   request: { body: { content: { 'application/json': { schema: createPostBodySchema } } } },
-  responses: { 501: { description: 'Not implemented' } },
+  responses: {
+    201: { description: 'Created', content: { 'application/json': { schema: postSchema } } },
+    400: { description: 'eventId does not reference an existing event' },
+    403: { description: 'Not staff, cannot post an announcement' },
+  },
 });
 feedRouter.post(
   '/posts',
@@ -113,7 +121,12 @@ registry.registerPath({
   tags: ['feed'],
   security: BEARER_AUTH,
   request: { body: { content: { 'application/json': { schema: createReportBodySchema } } } },
-  responses: { 501: { description: 'Not implemented' } },
+  responses: {
+    201: {
+      description: 'Created',
+      content: { 'application/json': { schema: reportResultSchema } },
+    },
+  },
 });
 feedRouter.post(
   '/reports',

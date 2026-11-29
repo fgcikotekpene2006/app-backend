@@ -58,8 +58,34 @@ export const eventSchema = registry.register(
     endsAt: z.string().datetime().nullable(),
   }),
 );
+export type Event = z.infer<typeof eventSchema>;
 
 export const eventsResponseSchema = registry.register(
   'EventsResponse',
   z.object({ events: z.array(eventSchema) }),
+);
+
+export const rsvpResponseSchema = registry.register(
+  'RsvpResponse',
+  z.object({
+    eventId: z.string().uuid(),
+    status: z.enum(['going', 'maybe', 'not_going']),
+    guests: z.number().int(),
+  }),
+);
+export type RsvpResponse = z.infer<typeof rsvpResponseSchema>;
+
+export const announcementSchema = registry.register(
+  'Announcement',
+  z.object({
+    id: z.string().uuid(),
+    body: z.string(),
+    createdAt: z.string().datetime(),
+  }),
+);
+export type Announcement = z.infer<typeof announcementSchema>;
+
+export const announcementsResponseSchema = registry.register(
+  'AnnouncementsResponse',
+  z.object({ announcements: z.array(announcementSchema) }),
 );

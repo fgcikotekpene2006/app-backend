@@ -10,6 +10,11 @@ import {
   albumsResponseSchema,
   createMemoryBodySchema,
   createPhotoBodySchema,
+  memoriesResponseSchema,
+  memorySchema,
+  photoSchema,
+  photosResponseSchema,
+  signedUploadSchema,
   signUploadBodySchema,
 } from './gallery.schemas.js';
 
@@ -24,7 +29,6 @@ registry.registerPath({
   request: { query: albumsQuerySchema },
   responses: {
     200: { description: 'OK', content: { 'application/json': { schema: albumsResponseSchema } } },
-    501: { description: 'Not implemented' },
   },
 });
 galleryRouter.get(
@@ -41,7 +45,10 @@ registry.registerPath({
   tags: ['gallery'],
   security: BEARER_AUTH,
   request: { params: albumIdParamSchema },
-  responses: { 501: { description: 'Not implemented' } },
+  responses: {
+    200: { description: 'OK', content: { 'application/json': { schema: photosResponseSchema } } },
+    404: { description: 'Album not found' },
+  },
 });
 galleryRouter.get(
   '/albums/:id/photos',
@@ -53,11 +60,17 @@ galleryRouter.get(
 registry.registerPath({
   method: 'post',
   path: '/uploads/sign',
-  description: 'Get a signed upload URL for Supabase Storage.',
+  description:
+    'Get a signed upload URL for Supabase Storage. The storage path is ' +
+    "server-generated and namespaced under the caller's own id — the " +
+    "`path` in the request body is only a filename hint, it's never used " +
+    'as-is.',
   tags: ['gallery'],
   security: BEARER_AUTH,
   request: { body: { content: { 'application/json': { schema: signUploadBodySchema } } } },
-  responses: { 501: { description: 'Not implemented' } },
+  responses: {
+    200: { description: 'OK', content: { 'application/json': { schema: signedUploadSchema } } },
+  },
 });
 galleryRouter.post(
   '/uploads/sign',
@@ -73,7 +86,10 @@ registry.registerPath({
   tags: ['gallery'],
   security: BEARER_AUTH,
   request: { body: { content: { 'application/json': { schema: createPhotoBodySchema } } } },
-  responses: { 501: { description: 'Not implemented' } },
+  responses: {
+    201: { description: 'Created', content: { 'application/json': { schema: photoSchema } } },
+    404: { description: 'Album not found' },
+  },
 });
 galleryRouter.post(
   '/photos',
@@ -88,7 +104,12 @@ registry.registerPath({
   description: 'List shared memories.',
   tags: ['gallery'],
   security: BEARER_AUTH,
-  responses: { 501: { description: 'Not implemented' } },
+  responses: {
+    200: {
+      description: 'OK',
+      content: { 'application/json': { schema: memoriesResponseSchema } },
+    },
+  },
 });
 galleryRouter.get('/memories', requirePermission('browse'), galleryController.listMemories);
 
@@ -99,7 +120,9 @@ registry.registerPath({
   tags: ['gallery'],
   security: BEARER_AUTH,
   request: { body: { content: { 'application/json': { schema: createMemoryBodySchema } } } },
-  responses: { 501: { description: 'Not implemented' } },
+  responses: {
+    201: { description: 'Created', content: { 'application/json': { schema: memorySchema } } },
+  },
 });
 galleryRouter.post(
   '/memories',

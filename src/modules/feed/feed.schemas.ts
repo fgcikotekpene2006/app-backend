@@ -49,6 +49,7 @@ export const postSchema = registry.register(
     isPinned: z.boolean(),
   }),
 );
+export type Post = z.infer<typeof postSchema>;
 
 export const feedResponseSchema = registry.register(
   'FeedResponse',
@@ -70,3 +71,14 @@ export const commentSchema = registry.register(
     body: z.string(),
   }),
 );
+
+export const reportResultSchema = registry.register(
+  'ReportResult',
+  z.object({
+    id: z.string().uuid(),
+    targetType: z.string(),
+    targetId: z.string(),
+    status: z.enum(['open', 'actioned', 'dismissed']),
+  }),
+);
+export type ReportResult = z.infer<typeof reportResultSchema>;

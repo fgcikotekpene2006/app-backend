@@ -9,6 +9,8 @@ import {
   businessIdParamSchema,
   businessesQuerySchema,
   businessesResponseSchema,
+  businessMediaSchema,
+  businessSchema,
   createBusinessBodySchema,
 } from './businesses.schemas.js';
 
@@ -26,7 +28,6 @@ registry.registerPath({
       description: 'OK',
       content: { 'application/json': { schema: businessesResponseSchema } },
     },
-    501: { description: 'Not implemented' },
   },
 });
 businessesRouter.get(
@@ -43,7 +44,9 @@ registry.registerPath({
   tags: ['businesses'],
   security: BEARER_AUTH,
   request: { body: { content: { 'application/json': { schema: createBusinessBodySchema } } } },
-  responses: { 501: { description: 'Not implemented' } },
+  responses: {
+    201: { description: 'Created', content: { 'application/json': { schema: businessSchema } } },
+  },
 });
 businessesRouter.post(
   '/businesses',
@@ -55,14 +58,21 @@ businessesRouter.post(
 registry.registerPath({
   method: 'post',
   path: '/businesses/{id}/media',
-  description: 'Attach media to a business listing.',
+  description: 'Attach media to a business listing (owner or staff only).',
   tags: ['businesses'],
   security: BEARER_AUTH,
   request: {
     params: businessIdParamSchema,
     body: { content: { 'application/json': { schema: addBusinessMediaBodySchema } } },
   },
-  responses: { 501: { description: 'Not implemented' } },
+  responses: {
+    201: {
+      description: 'Created',
+      content: { 'application/json': { schema: businessMediaSchema } },
+    },
+    403: { description: 'Not the owner and not staff' },
+    404: { description: 'Business not found' },
+  },
 });
 businessesRouter.post(
   '/businesses/:id/media',

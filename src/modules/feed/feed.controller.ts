@@ -14,8 +14,9 @@ export async function getFeed(req: Request, res: Response): Promise<void> {
   res.json({ posts });
 }
 
-export function createPost(req: Request, _res: Response): void {
-  feedService.createPost(viewerFromReq(req), req.body as CreatePostBody);
+export async function createPost(req: Request, res: Response): Promise<void> {
+  const post = await feedService.createPost(viewerFromReq(req), req.body as CreatePostBody);
+  res.status(201).json(post);
 }
 
 export async function likePost(req: Request, res: Response): Promise<void> {
@@ -32,6 +33,7 @@ export async function createComment(req: Request, res: Response): Promise<void> 
   res.status(201).json(comment);
 }
 
-export function createReport(req: Request, _res: Response): void {
-  feedService.createReport(viewerFromReq(req), req.body as CreateReportBody);
+export async function createReport(req: Request, res: Response): Promise<void> {
+  const report = await feedService.createReport(viewerFromReq(req), req.body as CreateReportBody);
+  res.status(201).json(report);
 }

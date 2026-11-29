@@ -1,7 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { HttpError } from '../../lib/http-error.js';
-
 const now = new Date('2026-11-29T12:00:00Z');
 
 const baseViewerContext = {
@@ -42,6 +40,9 @@ const findCommentById = vi.fn();
 const likePostRepo = vi.fn();
 const countLikes = vi.fn();
 const createCommentRepo = vi.fn();
+const eventExists = vi.fn();
+const createPostRepo = vi.fn();
+const createReportRepo = vi.fn();
 
 vi.mock('./feed.repository.js', () => ({
   findViewerFeedContext,
@@ -51,6 +52,9 @@ vi.mock('./feed.repository.js', () => ({
   likePost: likePostRepo,
   countLikes,
   createComment: createCommentRepo,
+  eventExists,
+  createPost: createPostRepo,
+  createReport: createReportRepo,
 }));
 
 const { createComment, createPost, createReport, getFeed, likePost } =
@@ -255,11 +259,77 @@ describe('createComment', () => {
   });
 });
 
-describe('feed.service — remaining endpoints are not implemented yet', () => {
-  it('every other endpoint still throws', () => {
-    expect(() => createPost(viewer, { kind: 'update', body: 'hi' })).toThrow(HttpError);
-    expect(() =>
-      createReport(viewer, { targetType: 'post', targetId: 'p1', reason: 'spam' }),
-    ).toThrow(HttpError);
+describe('createPost', () => {
+  const staff = { id: 'staff-1', roles: ['admin'] as const };
+
+  it('403s a non-staff member posting an announcement', async () => {
+    await expect(createPost(viewer, { kind: 'announcement', body: 'hi' })).rejects.toMatchObject({
+      status: 403,
+    });
+    expect(createPostRepo).not.toHaveBeenCalled();
+  });
+
+  it('allows staff to post an announcement, setting isOfficial', async () => {
+    createPostRepo.mockResolvedValue({
+      id: 'post-2',
+      authorId: 'staff-1',
+      kind: 'announcement',
+      body: 'big news',
+      isOfficial: true,
+      isPinned: false,
+    });
+
+    await createPost(staff, { kind: 'announcement', body: 'big news' });
+
+    expect(createPostRepo).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'announcement', isOfficial: true }),
+    );
+  });
+
+  it('400s an eventId that does not reference an existing event', async () => {
+    eventExists.mockResolvedValue(false);
+    await expect(
+      createPost(viewer, { kind: 'update', body: 'hi', eventId: 'ghost-event' }),
+    ).rejects.toMatchObject({ status: 400 });
+    expect(createPostRepo).not.toHaveBeenCalled();
+  });
+
+  it('allows a regular member to post a non-announcement kind', async () => {
+    createPostRepo.mockResolvedValue({
+      id: 'post-3',
+      authorId: 'u1',
+      kind: 'update',
+      body: 'hi',
+      isOfficial: false,
+      isPinned: false,
+    });
+
+    await createPost(viewer, { kind: 'update', body: 'hi' });
+
+    expect(createPostRepo).toHaveBeenCalledWith(
+      expect.objectContaining({ authorId: 'u1', isOfficial: false }),
+    );
+  });
+});
+
+describe('createReport', () => {
+  it('creates a report scoped to the reporter', async () => {
+    createReportRepo.mockResolvedValue({
+      id: 'report-1',
+      targetType: 'post',
+      targetId: 'p1',
+      status: 'open',
+    });
+
+    const result = await createReport(viewer, {
+      targetType: 'post',
+      targetId: 'p1',
+      reason: 'spam',
+    });
+
+    expect(createReportRepo).toHaveBeenCalledWith(
+      expect.objectContaining({ reporterId: 'u1', targetType: 'post', targetId: 'p1' }),
+    );
+    expect(result.status).toBe('open');
   });
 });

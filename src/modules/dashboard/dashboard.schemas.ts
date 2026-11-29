@@ -11,3 +11,4 @@ export const dashboardResponseSchema = registry.register(
     publicActivity: z.array(z.object({ action: z.string(), at: z.string().datetime() })),
   }),
 );
+export type DashboardResponse = z.infer<typeof dashboardResponseSchema>;

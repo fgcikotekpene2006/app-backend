@@ -38,8 +38,20 @@ export const businessSchema = registry.register(
     status: z.enum(['pending', 'approved', 'rejected']),
   }),
 );
+export type Business = z.infer<typeof businessSchema>;
 
 export const businessesResponseSchema = registry.register(
   'BusinessesResponse',
   z.object({ businesses: z.array(businessSchema) }),
 );
+
+export const businessMediaSchema = registry.register(
+  'BusinessMedia',
+  z.object({
+    id: z.string().uuid(),
+    businessId: z.string().uuid(),
+    storagePath: z.string(),
+    caption: z.string().nullable(),
+  }),
+);
+export type BusinessMedia = z.infer<typeof businessMediaSchema>;

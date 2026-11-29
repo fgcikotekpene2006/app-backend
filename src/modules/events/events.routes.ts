@@ -5,12 +5,16 @@ import { requirePermission } from '../../middleware/require-permission.js';
 import { validate } from '../../middleware/validate.js';
 import * as eventsController from './events.controller.js';
 import {
+  announcementSchema,
+  announcementsResponseSchema,
   createAnnouncementBodySchema,
   createEventBodySchema,
   eventIdParamSchema,
+  eventSchema,
   eventsQuerySchema,
   eventsResponseSchema,
   rsvpBodySchema,
+  rsvpResponseSchema,
   updateEventBodySchema,
 } from './events.schemas.js';
 
@@ -25,7 +29,6 @@ registry.registerPath({
   request: { query: eventsQuerySchema },
   responses: {
     200: { description: 'OK', content: { 'application/json': { schema: eventsResponseSchema } } },
-    501: { description: 'Not implemented' },
   },
 });
 eventsRouter.get(
@@ -42,7 +45,9 @@ registry.registerPath({
   tags: ['events'],
   security: BEARER_AUTH,
   request: { body: { content: { 'application/json': { schema: createEventBodySchema } } } },
-  responses: { 501: { description: 'Not implemented' } },
+  responses: {
+    201: { description: 'Created', content: { 'application/json': { schema: eventSchema } } },
+  },
 });
 eventsRouter.post(
   '/events',
@@ -61,7 +66,10 @@ registry.registerPath({
     params: eventIdParamSchema,
     body: { content: { 'application/json': { schema: updateEventBodySchema } } },
   },
-  responses: { 501: { description: 'Not implemented' } },
+  responses: {
+    200: { description: 'OK', content: { 'application/json': { schema: eventSchema } } },
+    404: { description: 'Event not found' },
+  },
 });
 eventsRouter.patch(
   '/events/:id',
@@ -73,14 +81,17 @@ eventsRouter.patch(
 registry.registerPath({
   method: 'post',
   path: '/events/{id}/rsvp',
-  description: 'RSVP to an event.',
+  description: 'RSVP to an event. Idempotent — re-RSVPing updates the one row, never duplicates.',
   tags: ['events'],
   security: BEARER_AUTH,
   request: {
     params: eventIdParamSchema,
     body: { content: { 'application/json': { schema: rsvpBodySchema } } },
   },
-  responses: { 501: { description: 'Not implemented' } },
+  responses: {
+    200: { description: 'OK', content: { 'application/json': { schema: rsvpResponseSchema } } },
+    404: { description: 'Event not found' },
+  },
 });
 eventsRouter.post(
   '/events/:id/rsvp',
@@ -96,7 +107,10 @@ registry.registerPath({
   tags: ['events'],
   security: BEARER_AUTH,
   request: { params: eventIdParamSchema },
-  responses: { 501: { description: 'Not implemented' } },
+  responses: {
+    200: { description: 'OK', content: { 'text/calendar': { schema: { type: 'string' } } } },
+    404: { description: 'Event not found' },
+  },
 });
 eventsRouter.get(
   '/events/:id/ics',
@@ -111,7 +125,12 @@ registry.registerPath({
   description: 'List announcements.',
   tags: ['events'],
   security: BEARER_AUTH,
-  responses: { 501: { description: 'Not implemented' } },
+  responses: {
+    200: {
+      description: 'OK',
+      content: { 'application/json': { schema: announcementsResponseSchema } },
+    },
+  },
 });
 eventsRouter.get('/announcements', requirePermission('browse'), eventsController.listAnnouncements);
 
@@ -122,7 +141,12 @@ registry.registerPath({
   tags: ['events'],
   security: BEARER_AUTH,
   request: { body: { content: { 'application/json': { schema: createAnnouncementBodySchema } } } },
-  responses: { 501: { description: 'Not implemented' } },
+  responses: {
+    201: {
+      description: 'Created',
+      content: { 'application/json': { schema: announcementSchema } },
+    },
+  },
 });
 eventsRouter.post(
   '/announcements',
