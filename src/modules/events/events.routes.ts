@@ -73,7 +73,7 @@ eventsRouter.patch(
 registry.registerPath({
   method: 'post',
   path: '/events/{id}/rsvp',
-  description: "RSVP to an event.",
+  description: 'RSVP to an event.',
   tags: ['events'],
   security: BEARER_AUTH,
   request: {

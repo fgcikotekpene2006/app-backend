@@ -1,5 +1,3 @@
-import type { Prisma } from '@prisma/client';
-
 import { getEmailsByIds } from '../../lib/auth-users.js';
 import { HttpError } from '../../lib/http-error.js';
 import { applyVisibility, type Viewer } from '../../lib/privacy.js';
@@ -38,18 +36,7 @@ export async function listMembers(
   viewer: Viewer,
   query: ListMembersQuery,
 ): Promise<MemberSummary[]> {
-  const where: Prisma.ProfileWhereInput = {
-    status: 'active',
-    ...(query.q ? { fullName: { contains: query.q, mode: 'insensitive' } } : {}),
-    ...(query.arm ? { arm: query.arm } : {}),
-    ...(query.stream ? { stream: query.stream } : {}),
-    ...(query.profession ? { profession: { contains: query.profession, mode: 'insensitive' } } : {}),
-    ...(query.city ? { city: { contains: query.city, mode: 'insensitive' } } : {}),
-    ...(query.chapter ? { chapters: { some: { chapterId: query.chapter } } } : {}),
-    ...(query.year ? { cohort: { graduationYear: query.year } } : {}),
-  };
-
-  const profiles = await membersRepository.findMembers(where);
+  const profiles = await membersRepository.findMembers(query);
   const emailsById = await getEmailsByIds(profiles.map((p) => p.id));
 
   return profiles.map((profile) =>

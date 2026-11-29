@@ -1,7 +1,8 @@
 import cors from 'cors';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
-import pinoHttp from 'pino-http';
+import { pinoHttp } from 'pino-http';
+import swaggerUi from 'swagger-ui-express';
 
 import './lib/money.js';
 import { env } from './config/env.js';
@@ -20,7 +21,10 @@ export function createApp(): Express {
 
   app.disable('x-powered-by');
   app.use(pinoHttp({ logger }));
-  app.use(helmet());
+  // CSP disabled: swagger-ui-express below serves inline <script>/<style>,
+  // which a default Content-Security-Policy would block. Every other
+  // helmet protection (frameguard, HSTS, noSniff, ...) stays on.
+  app.use(helmet({ contentSecurityPolicy: false }));
   app.use(
     cors({
       origin: env.APP_URL,
@@ -38,6 +42,11 @@ export function createApp(): Express {
   app.get('/v1/openapi.json', (_req, res) => {
     res.json(generateOpenApiDocument());
   });
+
+  // Interactive Swagger UI, publicly reachable alongside /health and
+  // /v1/openapi.json — ahead of the /v1 router, so none of requireAuth /
+  // loadMember apply to it.
+  app.use('/v1/docs', swaggerUi.serve, swaggerUi.setup(generateOpenApiDocument()));
 
   // Supabase access-token hook — secret-verified, not a member-auth route.
   app.use('/hooks/auth', authHooksRouter);

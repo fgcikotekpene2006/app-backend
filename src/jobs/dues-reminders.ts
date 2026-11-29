@@ -20,7 +20,11 @@ async function remindMembersWithOutstandingDues(): Promise<void> {
       item.payments.filter((p) => p.status === 'confirmed').map((p) => p.memberId),
     );
     const members = await prisma.profile.findMany({
-      where: { status: 'active', cohortId: item.cohortId ?? undefined, id: { notIn: [...paidMemberIds] } },
+      where: {
+        status: 'active',
+        cohortId: item.cohortId ?? undefined,
+        id: { notIn: [...paidMemberIds] },
+      },
       select: { id: true, fullName: true },
     });
     const emailsById = await getEmailsByIds(members.map((m) => m.id));
@@ -45,13 +49,20 @@ async function hasAnyDueWithinSevenDays(): Promise<boolean> {
 
 export async function register(boss: PgBoss): Promise<void> {
   await boss.createQueue(QUEUE);
-  await boss.work<{ trigger: 'monthly' | 'seven-days-before' }>(QUEUE, async ([job]) => {
-    logger.info({ trigger: job.data.trigger }, 'running dues-reminders job');
-    if (job.data.trigger === 'monthly' || (await hasAnyDueWithinSevenDays())) {
-      await remindMembersWithOutstandingDues();
+  await boss.work<{ trigger: 'monthly' | 'seven-days-before' }>(QUEUE, async (jobs) => {
+    for (const job of jobs) {
+      logger.info({ trigger: job.data.trigger }, 'running dues-reminders job');
+      if (job.data.trigger === 'monthly' || (await hasAnyDueWithinSevenDays())) {
+        await remindMembersWithOutstandingDues();
+      }
     }
   });
 
   await boss.schedule(QUEUE, MONTHLY_CRON, { trigger: 'monthly' }, { tz: 'Africa/Lagos' });
-  await boss.schedule(QUEUE, SEVEN_DAYS_BEFORE_CRON, { trigger: 'seven-days-before' }, { tz: 'Africa/Lagos' });
+  await boss.schedule(
+    QUEUE,
+    SEVEN_DAYS_BEFORE_CRON,
+    { trigger: 'seven-days-before' },
+    { tz: 'Africa/Lagos' },
+  );
 }

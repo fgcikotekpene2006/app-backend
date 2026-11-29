@@ -1,0 +1,65 @@
+# Local dev stack: a disposable Postgres (no Supabase Auth/Storage schemas
+# — see README) plus the api and worker services running with hot-reload
+# (tsx watch, the project's nodemon equivalent). Supabase-specific pieces
+# (JWT verification, auth.users joins, Storage signed URLs) won't work
+# against this local database; it's for Prisma-backed CRUD, migrations and
+# pg-boss only. Point DATABASE_URL/DIRECT_URL at a real Supabase project
+# instead if you need those.
+#
+# Usage: docker compose up --build
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: fgc06
+      POSTGRES_PASSWORD: fgc06
+      POSTGRES_DB: fgc06
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U fgc06']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      target: dev
+    command: sh -c "pnpm prisma generate && pnpm dev:api"
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://fgc06:fgc06@postgres:5432/fgc06?schema=public
+      DIRECT_URL: postgresql://fgc06:fgc06@postgres:5432/fgc06?schema=public
+    ports:
+      - '4000:4000'
+    volumes:
+      - .:/app
+      - api_node_modules:/app/node_modules
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: .
+      target: dev
+    command: sh -c "pnpm prisma generate && pnpm dev:worker"
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://fgc06:fgc06@postgres:5432/fgc06?schema=public
+      DIRECT_URL: postgresql://fgc06:fgc06@postgres:5432/fgc06?schema=public
+    volumes:
+      - .:/app
+      - worker_node_modules:/app/node_modules
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  api_node_modules:
+  worker_node_modules:

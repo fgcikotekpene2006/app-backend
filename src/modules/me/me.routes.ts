@@ -33,9 +33,5 @@ registry.registerPath({
     200: { description: 'OK', content: { 'application/json': { schema: meProfileSchema } } },
   },
 });
-meRouter.patch(
-  '/me',
-  requirePermission('browse'),
-  validate({ body: updateMeBodySchema }),
-  meController.updateMe,
-);
+// Same reasoning as GET /me above: no requirePermission, identity-based access.
+meRouter.patch('/me', validate({ body: updateMeBodySchema }), meController.updateMe);

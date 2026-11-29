@@ -21,7 +21,9 @@ async function buildSummaryHtml(): Promise<string> {
     }),
   ]);
 
-  const eventsHtml = events.map((e) => `<li>${e.title} — ${e.startsAt.toDateString()}</li>`).join('');
+  const eventsHtml = events
+    .map((e) => `<li>${e.title} — ${e.startsAt.toDateString()}</li>`)
+    .join('');
   return `<p>${posts} new posts this week.</p><ul>${eventsHtml}</ul>`;
 }
 

@@ -25,7 +25,20 @@ export function validate(schemas: ValidationSchemas): RequestHandler {
         );
         return;
       }
-      req[key] = result.data;
+
+      if (key === 'body') {
+        // req.body is a plain writable property set by express.json().
+        req.body = result.data;
+      } else {
+        // Express 5 exposes req.query as a getter with no setter, so the
+        // parsed/coerced values are written into the existing object
+        // in place instead of replacing it.
+        const target = req[key] as Record<string, unknown>;
+        for (const existingKey of Object.keys(target)) {
+          delete target[existingKey];
+        }
+        Object.assign(target, result.data);
+      }
     }
     next();
   };

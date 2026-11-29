@@ -1,0 +1,38 @@
+# Never send secrets or host-specific artifacts into the build context.
+.env
+.env.*
+!.env.example
+
+# VCS / editor / OS noise
+.git
+.github
+.history/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+
+# Dependencies — installed fresh inside the image (host node_modules has
+# the wrong OS/arch native binaries, e.g. Prisma's query engine)
+node_modules/
+.pnpm-store/
+
+# Build output / caches
+dist/
+coverage/
+.vitest-cache/
+*.tsbuildinfo
+
+# Project docs/scripts not needed inside the image
+doc/
+README.md
+
+# Generated artifacts
+openapi.json
+
+# Docker itself
+docker-compose.yml
+Dockerfile*
+.dockerignore

@@ -12,10 +12,11 @@ interface ErrorBody {
   };
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 export function errorHandler(err: unknown, req: Request, res: Response, _next: NextFunction): void {
   if (err instanceof HttpError) {
-    const body: ErrorBody = { error: { code: err.code, message: err.message, details: err.details } };
+    const body: ErrorBody = {
+      error: { code: err.code, message: err.message, details: err.details },
+    };
     if (err.status >= 500) {
       logger.error({ err, reqId: req.id }, 'request failed');
     }

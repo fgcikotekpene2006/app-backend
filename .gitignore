@@ -1,9 +1,55 @@
+# Dependencies
 node_modules/
+.pnpm-store/
+
+# Build output
 dist/
+build/
+*.tsbuildinfo
+
+# Test / coverage
 coverage/
+.vitest-cache/
+
+# Env — keep the example, ignore every real one
 .env
 .env.*
 !.env.example
+
+# Keys, certs, and any local credential dumps
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+.npmrc
+credentials.json
+secrets.json
+
+# Logs
 *.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# OS
 .DS_Store
+Thumbs.db
+
+# Editor / IDE
 .history/
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Other package managers (pnpm is canonical here)
+package-lock.json
+yarn.lock
+
+# Local Prisma/OpenAPI generated artifacts
+openapi.json
+
+# Local-only progress notes/todos — not meant to be committed
+doc/

@@ -27,7 +27,11 @@ registry.registerPath({
     501: { description: 'Not implemented' },
   },
 });
-connectionsRouter.get('/connections', requirePermission('participate'), connectionsController.listConnections);
+connectionsRouter.get(
+  '/connections',
+  requirePermission('participate'),
+  connectionsController.listConnections,
+);
 
 registry.registerPath({
   method: 'post',

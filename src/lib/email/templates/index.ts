@@ -30,7 +30,10 @@ export function approvedTemplate(fullName: string): { subject: string; html: str
   };
 }
 
-export function rejectedTemplate(fullName: string, note?: string): { subject: string; html: string } {
+export function rejectedTemplate(
+  fullName: string,
+  note?: string,
+): { subject: string; html: string } {
   return {
     subject: 'Your membership request was not approved',
     html: layout(
@@ -73,7 +76,10 @@ export function duesReminderTemplate(
   };
 }
 
-export function weeklyDigestTemplate(fullName: string, summaryHtml: string): {
+export function weeklyDigestTemplate(
+  fullName: string,
+  summaryHtml: string,
+): {
   subject: string;
   html: string;
 } {

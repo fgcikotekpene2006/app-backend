@@ -19,7 +19,11 @@ export function createEvent(req: Request, _res: Response): void {
 }
 
 export function updateEvent(req: Request, _res: Response): void {
-  eventsService.updateEvent(viewerFromReq(req), req.params.id as string, req.body as UpdateEventBody);
+  eventsService.updateEvent(
+    viewerFromReq(req),
+    req.params.id as string,
+    req.body as UpdateEventBody,
+  );
 }
 
 export function rsvp(req: Request, _res: Response): void {

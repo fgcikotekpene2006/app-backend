@@ -18,16 +18,24 @@ export const feedRouter = Router();
 registry.registerPath({
   method: 'get',
   path: '/feed',
-  description: 'Feed of posts, filterable by tab.',
+  description:
+    'Feed of posts, filterable by tab. The \'all\' tab is ranked ("for you"): ' +
+    'pinned/official posts first, then people the viewer is connected to, ' +
+    'then people with a similar profile (chapter, cohort, stream, arm, ' +
+    'profession, city), with recency as the tiebreaker underneath that.',
   tags: ['feed'],
   security: BEARER_AUTH,
   request: { query: feedQuerySchema },
   responses: {
     200: { description: 'OK', content: { 'application/json': { schema: feedResponseSchema } } },
-    501: { description: 'Not implemented' },
   },
 });
-feedRouter.get('/feed', requirePermission('browse'), validate({ query: feedQuerySchema }), feedController.getFeed);
+feedRouter.get(
+  '/feed',
+  requirePermission('browse'),
+  validate({ query: feedQuerySchema }),
+  feedController.getFeed,
+);
 
 registry.registerPath({
   method: 'post',

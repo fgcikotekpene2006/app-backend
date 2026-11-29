@@ -5,7 +5,10 @@ import * as membersService from './members.service.js';
 import type { ListMembersQuery } from './members.schemas.js';
 
 export async function listMembers(req: Request, res: Response): Promise<void> {
-  const members = await membersService.listMembers(viewerFromReq(req), req.query as ListMembersQuery);
+  const members = await membersService.listMembers(
+    viewerFromReq(req),
+    req.query as ListMembersQuery,
+  );
   res.json({ members });
 }
 

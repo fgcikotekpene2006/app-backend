@@ -18,4 +18,9 @@ function requireHookSecret(req: Request, res: Response, next: NextFunction): voi
 
 // Express 5 forwards a rejected handler promise to error-handling
 // middleware automatically, so handleAuthHook needs no manual try/catch.
-authHooksRouter.post('/', requireHookSecret, validate({ body: authHookBodySchema }), handleAuthHook);
+authHooksRouter.post(
+  '/',
+  requireHookSecret,
+  validate({ body: authHookBodySchema }),
+  handleAuthHook,
+);

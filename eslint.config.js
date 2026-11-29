@@ -4,6 +4,7 @@ import tseslint from '@typescript-eslint/eslint-plugin';
 import tsparser from '@typescript-eslint/parser';
 import importPlugin from 'eslint-plugin-import';
 import prettier from 'eslint-config-prettier';
+import globals from 'globals';
 
 const MODULES = [
   'me',
@@ -22,7 +23,7 @@ const MODULES = [
 ];
 
 export default [
-  { ignores: ['dist/**', 'node_modules/**', 'coverage/**'] },
+  { ignores: ['dist/**', 'node_modules/**', 'coverage/**', '.history/**'] },
   js.configs.recommended,
   {
     files: ['**/*.ts'],
@@ -32,10 +33,16 @@ export default [
         sourceType: 'module',
         ecmaVersion: 2023,
       },
+      globals: { ...globals.node, ...globals.es2023 },
     },
     plugins: {
       '@typescript-eslint': tseslint,
       import: importPlugin,
+    },
+    settings: {
+      'import/resolver': {
+        typescript: { project: './tsconfig.json' },
+      },
     },
     rules: {
       ...tseslint.configs.recommended.rules,
@@ -60,7 +67,8 @@ export default [
           paths: [
             {
               name: '@prisma/client',
-              message: 'Import @prisma/client only from *.repository.ts files or src/lib/prisma.ts.',
+              message:
+                'Import @prisma/client only from *.repository.ts files or src/lib/prisma.ts.',
             },
           ],
         },

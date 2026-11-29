@@ -8,9 +8,15 @@ const QUEUE = 'send-email';
 
 export async function register(boss: PgBoss): Promise<void> {
   await boss.createQueue(QUEUE);
-  await boss.work<JobPayloads['send-email']>(QUEUE, async ([job]) => {
-    const { to, template, data } = job.data;
-    logger.info({ to, template }, 'sending email');
-    await getEmailProvider().send({ to, subject: data.subject as string, html: data.html as string });
+  await boss.work<JobPayloads['send-email']>(QUEUE, async (jobs) => {
+    for (const job of jobs) {
+      const { to, template, data } = job.data;
+      logger.info({ to, template }, 'sending email');
+      await getEmailProvider().send({
+        to,
+        subject: data.subject as string,
+        html: data.html as string,
+      });
+    }
   });
 }

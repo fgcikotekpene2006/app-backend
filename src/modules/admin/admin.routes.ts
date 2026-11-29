@@ -118,7 +118,11 @@ registry.registerPath({
     },
   },
 });
-adminRouter.get('/admin/payments/export', requirePermission('finance'), adminController.exportPayments);
+adminRouter.get(
+  '/admin/payments/export',
+  requirePermission('finance'),
+  adminController.exportPayments,
+);
 
 registry.registerPath({
   method: 'patch',
@@ -138,7 +142,11 @@ registry.registerPath({
   security: BEARER_AUTH,
   responses: { 501: { description: 'Not implemented' } },
 });
-adminRouter.get('/admin/settings', requirePermission('roles_settings'), adminController.getSettings);
+adminRouter.get(
+  '/admin/settings',
+  requirePermission('roles_settings'),
+  adminController.getSettings,
+);
 
 registry.registerPath({
   method: 'put',
@@ -148,7 +156,11 @@ registry.registerPath({
   security: BEARER_AUTH,
   responses: { 501: { description: 'Not implemented' } },
 });
-adminRouter.put('/admin/settings', requirePermission('roles_settings'), adminController.putSettings);
+adminRouter.put(
+  '/admin/settings',
+  requirePermission('roles_settings'),
+  adminController.putSettings,
+);
 
 registry.registerPath({
   method: 'get',

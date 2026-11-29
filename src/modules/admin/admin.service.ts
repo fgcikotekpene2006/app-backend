@@ -21,7 +21,11 @@ export async function reviewMembershipRequest(
   }
 
   if (body.decision === 'approved') {
-    const request = await adminRepository.approveMembershipRequest(requestId, reviewerId, body.note);
+    const request = await adminRepository.approveMembershipRequest(
+      requestId,
+      reviewerId,
+      body.note,
+    );
     invalidateMemberCache(request.userId);
     await logActivity(reviewerId, 'membership.approved', 'membership_request', requestId, false);
 

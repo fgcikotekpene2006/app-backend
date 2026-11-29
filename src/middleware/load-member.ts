@@ -55,7 +55,9 @@ export async function loadMember(req: Request, _res: Response, next: NextFunctio
     }
 
     if (member.status === 'pending' && !isGetMe(req)) {
-      next(HttpError.forbidden('MEMBER_PENDING', 'Your membership request is still pending review'));
+      next(
+        HttpError.forbidden('MEMBER_PENDING', 'Your membership request is still pending review'),
+      );
       return;
     }
 

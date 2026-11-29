@@ -162,52 +162,52 @@ enum ReportStatus {
 
 /// Mirrors auth.users 1:1 — id is the Supabase auth user id, never generated here.
 model Profile {
-  id                     String       @id @db.Uuid
-  cohortId               String?      @map("cohort_id") @db.Uuid
-  fullName               String       @map("full_name")
-  arm                    String?
-  stream                 Stream?
-  house                  String?
-  profession             String?
-  city                   String?
-  country                String?
-  bio                    String?
-  phone                  String?
-  avatarPath             String?      @map("avatar_path")
-  emailVisibility        Visibility   @default(members) @map("email_visibility")
-  phoneVisibility        Visibility   @default(members) @map("phone_visibility")
-  cityVisibility         Visibility   @default(members) @map("city_visibility")
-  professionVisibility   Visibility   @default(members) @map("profession_visibility")
-  status                 MemberStatus @default(pending)
-  createdAt              DateTime     @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt              DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+  id                   String       @id @db.Uuid
+  cohortId             String?      @map("cohort_id") @db.Uuid
+  fullName             String       @map("full_name")
+  arm                  String?
+  stream               Stream?
+  house                String?
+  profession           String?
+  city                 String?
+  country              String?
+  bio                  String?
+  phone                String?
+  avatarPath           String?      @map("avatar_path")
+  emailVisibility      Visibility   @default(members) @map("email_visibility")
+  phoneVisibility      Visibility   @default(members) @map("phone_visibility")
+  cityVisibility       Visibility   @default(members) @map("city_visibility")
+  professionVisibility Visibility   @default(members) @map("profession_visibility")
+  status               MemberStatus @default(pending)
+  createdAt            DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt            DateTime     @updatedAt @map("updated_at") @db.Timestamptz
 
-  cohort                 Cohort?            @relation(fields: [cohortId], references: [id])
-  roles                  UserRole[]         @relation("ProfileRoles")
-  rolesGranted           UserRole[]         @relation("RoleGrantedBy")
+  cohort                 Cohort?             @relation(fields: [cohortId], references: [id])
+  roles                  UserRole[]          @relation("ProfileRoles")
+  rolesGranted           UserRole[]          @relation("RoleGrantedBy")
   chapters               MemberChapter[]
-  ledChapters            Chapter[]          @relation("ChapterLead")
-  sentConnections        Connection[]       @relation("ConnectionRequester")
-  receivedConnections    Connection[]       @relation("ConnectionAddressee")
-  membershipRequest      MembershipRequest? @relation("MembershipRequestUser")
+  ledChapters            Chapter[]           @relation("ChapterLead")
+  sentConnections        Connection[]        @relation("ConnectionRequester")
+  receivedConnections    Connection[]        @relation("ConnectionAddressee")
+  membershipRequest      MembershipRequest?  @relation("MembershipRequestUser")
   reviewedRequests       MembershipRequest[] @relation("MembershipRequestReviewer")
-  activityLogEntries     ActivityLog[]      @relation("ActivityLogActor")
-  settingsUpdated        Setting[]          @relation("SettingUpdatedBy")
-  posts                  Post[]             @relation("PostAuthor")
-  comments               PostComment[]      @relation("CommentAuthor")
-  likes                  PostLike[]         @relation("PostLikeUser")
-  reports                Report[]           @relation("ReportReporter")
-  resolvedReports         Report[]          @relation("ReportResolver")
-  createdEvents          Event[]            @relation("EventCreatedBy")
-  rsvps                  EventRsvp[]        @relation("RsvpUser")
-  uploadedPhotos         Photo[]            @relation("PhotoUploadedBy")
-  businesses             Business[]         @relation("BusinessOwner")
-  reviewedBusinesses     Business[]         @relation("BusinessReviewer")
-  payments               Payment[]          @relation("PaymentMember")
-  recordedPayments       Payment[]          @relation("PaymentRecordedBy")
-  confirmedPayments      Payment[]          @relation("PaymentConfirmedBy")
-  executiveTerms         ExecutiveTerm[]    @relation("ExecutiveTermProfile")
-  createdActivityRecords ActivityRecord[]   @relation("ActivityRecordCreatedBy")
+  activityLogEntries     ActivityLog[]       @relation("ActivityLogActor")
+  settingsUpdated        Setting[]           @relation("SettingUpdatedBy")
+  posts                  Post[]              @relation("PostAuthor")
+  comments               PostComment[]       @relation("CommentAuthor")
+  likes                  PostLike[]          @relation("PostLikeUser")
+  reports                Report[]            @relation("ReportReporter")
+  resolvedReports        Report[]            @relation("ReportResolver")
+  createdEvents          Event[]             @relation("EventCreatedBy")
+  rsvps                  EventRsvp[]         @relation("RsvpUser")
+  uploadedPhotos         Photo[]             @relation("PhotoUploadedBy")
+  businesses             Business[]          @relation("BusinessOwner")
+  reviewedBusinesses     Business[]          @relation("BusinessReviewer")
+  payments               Payment[]           @relation("PaymentMember")
+  recordedPayments       Payment[]           @relation("PaymentRecordedBy")
+  confirmedPayments      Payment[]           @relation("PaymentConfirmedBy")
+  executiveTerms         ExecutiveTerm[]     @relation("ExecutiveTermProfile")
+  createdActivityRecords ActivityRecord[]    @relation("ActivityRecordCreatedBy")
 
   @@map("profiles")
 }
@@ -220,10 +220,10 @@ model Cohort {
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
-  profiles   Profile[]
-  events     Event[]
-  albums     Album[]
-  duesItems  DuesItem[]
+  profiles  Profile[]
+  events    Event[]
+  albums    Album[]
+  duesItems DuesItem[]
 
   @@map("cohorts")
 }
@@ -234,19 +234,19 @@ model UserRole {
   grantedBy String?  @map("granted_by") @db.Uuid
   grantedAt DateTime @default(now()) @map("granted_at") @db.Timestamptz
 
-  profile  Profile  @relation("ProfileRoles", fields: [userId], references: [id], onDelete: Cascade)
-  grantor  Profile? @relation("RoleGrantedBy", fields: [grantedBy], references: [id], onDelete: SetNull)
+  profile Profile  @relation("ProfileRoles", fields: [userId], references: [id], onDelete: Cascade)
+  grantor Profile? @relation("RoleGrantedBy", fields: [grantedBy], references: [id], onDelete: SetNull)
 
   @@id([userId, role])
   @@map("user_roles")
 }
 
 model Connection {
-  requesterId  String           @map("requester_id") @db.Uuid
-  addresseeId  String           @map("addressee_id") @db.Uuid
-  status       ConnectionStatus @default(requested)
-  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt    DateTime         @updatedAt @map("updated_at") @db.Timestamptz
+  requesterId String           @map("requester_id") @db.Uuid
+  addresseeId String           @map("addressee_id") @db.Uuid
+  status      ConnectionStatus @default(requested)
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz
 
   requester Profile @relation("ConnectionRequester", fields: [requesterId], references: [id], onDelete: Cascade)
   addressee Profile @relation("ConnectionAddressee", fields: [addresseeId], references: [id], onDelete: Cascade)
@@ -256,16 +256,16 @@ model Connection {
 }
 
 model MembershipRequest {
-  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId         String       @unique @map("user_id") @db.Uuid
-  answers        Json
-  vouchedByName  String?      @map("vouched_by_name")
-  status         ReviewStatus @default(pending)
-  reviewedBy     String?      @map("reviewed_by") @db.Uuid
-  reviewedAt     DateTime?    @map("reviewed_at") @db.Timestamptz
-  note           String?
-  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+  id            String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId        String       @unique @map("user_id") @db.Uuid
+  answers       Json
+  vouchedByName String?      @map("vouched_by_name")
+  status        ReviewStatus @default(pending)
+  reviewedBy    String?      @map("reviewed_by") @db.Uuid
+  reviewedAt    DateTime?    @map("reviewed_at") @db.Timestamptz
+  note          String?
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz
 
   user     Profile  @relation("MembershipRequestUser", fields: [userId], references: [id], onDelete: Cascade)
   reviewer Profile? @relation("MembershipRequestReviewer", fields: [reviewedBy], references: [id], onDelete: SetNull)
@@ -506,9 +506,9 @@ model Business {
   createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz
   updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz
 
-  owner    Profile        @relation("BusinessOwner", fields: [ownerId], references: [id], onDelete: Cascade)
-  reviewer Profile?       @relation("BusinessReviewer", fields: [reviewedBy], references: [id], onDelete: SetNull)
-  media    BusinessMedia[]
+  owner        Profile         @relation("BusinessOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  reviewer     Profile?        @relation("BusinessReviewer", fields: [reviewedBy], references: [id], onDelete: SetNull)
+  media        BusinessMedia[]
   testimonials Testimonial[]
 
   @@map("businesses")
@@ -560,20 +560,20 @@ model DuesItem {
 }
 
 model Payment {
-  id           String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  memberId     String        @map("member_id") @db.Uuid
-  duesItemId   String?       @map("dues_item_id") @db.Uuid
-  amountKobo   BigInt        @map("amount_kobo")
-  bankRef      String        @unique @map("bank_ref")
-  paidOn       DateTime?     @map("paid_on") @db.Timestamptz
-  proofPath    String?       @map("proof_path")
-  source       PaymentSource @default(member)
-  status       PaymentStatus @default(pending)
-  recordedBy   String?       @map("recorded_by") @db.Uuid
-  confirmedBy  String?       @map("confirmed_by") @db.Uuid
-  confirmedAt  DateTime?     @map("confirmed_at") @db.Timestamptz
-  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+  id          String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  memberId    String        @map("member_id") @db.Uuid
+  duesItemId  String?       @map("dues_item_id") @db.Uuid
+  amountKobo  BigInt        @map("amount_kobo")
+  bankRef     String        @unique @map("bank_ref")
+  paidOn      DateTime?     @map("paid_on") @db.Timestamptz
+  proofPath   String?       @map("proof_path")
+  source      PaymentSource @default(member)
+  status      PaymentStatus @default(pending)
+  recordedBy  String?       @map("recorded_by") @db.Uuid
+  confirmedBy String?       @map("confirmed_by") @db.Uuid
+  confirmedAt DateTime?     @map("confirmed_at") @db.Timestamptz
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz
 
   member    Profile   @relation("PaymentMember", fields: [memberId], references: [id], onDelete: Cascade)
   duesItem  DuesItem? @relation(fields: [duesItemId], references: [id], onDelete: SetNull)

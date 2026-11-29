@@ -21,7 +21,9 @@ export async function register(boss: PgBoss): Promise<void> {
     // Window matches the hourly cadence so each event is reminded once.
     const events = await prisma.event.findMany({
       where: { startsAt: { gte: in24h, lt: in25h } },
-      include: { rsvps: { where: { status: { in: ['going', 'maybe'] } }, select: { userId: true } } },
+      include: {
+        rsvps: { where: { status: { in: ['going', 'maybe'] } }, select: { userId: true } },
+      },
     });
 
     for (const event of events) {
@@ -36,7 +38,11 @@ export async function register(boss: PgBoss): Promise<void> {
         const email = emailsById.get(member.id);
         if (!email) continue;
         const { subject, html } = eventReminderTemplate(member.fullName, event.title);
-        await send('send-email', { to: email, template: 'event-reminder', data: { subject, html } });
+        await send('send-email', {
+          to: email,
+          template: 'event-reminder',
+          data: { subject, html },
+        });
       }
     }
   });

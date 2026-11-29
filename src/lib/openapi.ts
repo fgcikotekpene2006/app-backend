@@ -29,7 +29,7 @@ export function generateOpenApiDocument(): ReturnType<OpenApiGeneratorV31['gener
     info: {
       title: "FGC Ikot Ekpene '06 Network API",
       version: '1.0.0',
-      description: 'Express REST API for the FGC Ikot Ekpene \'06 Network.',
+      description: "Express REST API for the FGC Ikot Ekpene '06 Network.",
     },
     servers: [{ url: '/v1' }],
   });
