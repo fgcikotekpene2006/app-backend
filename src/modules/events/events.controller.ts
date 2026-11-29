@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 
+import { ApiResponse } from '../../lib/http-response.js';
 import { viewerFromReq } from '../../lib/viewer.js';
 import * as eventsService from './events.service.js';
 import type {
@@ -12,12 +13,12 @@ import type {
 
 export async function listEvents(req: Request, res: Response): Promise<void> {
   const events = await eventsService.listEvents(viewerFromReq(req), req.query as EventsQuery);
-  res.json({ events });
+  ApiResponse.ok(res, { events });
 }
 
 export async function createEvent(req: Request, res: Response): Promise<void> {
   const event = await eventsService.createEvent(viewerFromReq(req), req.body as CreateEventBody);
-  res.status(201).json(event);
+  ApiResponse.created(res, event);
 }
 
 export async function updateEvent(req: Request, res: Response): Promise<void> {
@@ -26,7 +27,7 @@ export async function updateEvent(req: Request, res: Response): Promise<void> {
     req.params.id as string,
     req.body as UpdateEventBody,
   );
-  res.json(event);
+  ApiResponse.ok(res, event);
 }
 
 export async function rsvp(req: Request, res: Response): Promise<void> {
@@ -35,18 +36,17 @@ export async function rsvp(req: Request, res: Response): Promise<void> {
     req.params.id as string,
     req.body as RsvpBody,
   );
-  res.json(result);
+  ApiResponse.ok(res, result);
 }
 
 export async function getIcs(req: Request, res: Response): Promise<void> {
   const ics = await eventsService.getIcs(viewerFromReq(req), req.params.id as string);
-  res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
-  res.send(ics);
+  ApiResponse.raw(res, 'text/calendar; charset=utf-8', ics);
 }
 
 export async function listAnnouncements(req: Request, res: Response): Promise<void> {
   const announcements = await eventsService.listAnnouncements(viewerFromReq(req));
-  res.json({ announcements });
+  ApiResponse.ok(res, { announcements });
 }
 
 export async function createAnnouncement(req: Request, res: Response): Promise<void> {
@@ -54,5 +54,5 @@ export async function createAnnouncement(req: Request, res: Response): Promise<v
     viewerFromReq(req),
     req.body as CreateAnnouncementBody,
   );
-  res.status(201).json(announcement);
+  ApiResponse.created(res, announcement);
 }

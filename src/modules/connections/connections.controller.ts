@@ -1,12 +1,13 @@
 import type { Request, Response } from 'express';
 
+import { ApiResponse } from '../../lib/http-response.js';
 import { viewerFromReq } from '../../lib/viewer.js';
 import * as connectionsService from './connections.service.js';
 import type { CreateConnectionBody, UpdateConnectionBody } from './connections.schemas.js';
 
 export async function listConnections(req: Request, res: Response): Promise<void> {
   const connections = await connectionsService.listConnections(viewerFromReq(req));
-  res.json({ connections });
+  ApiResponse.ok(res, { connections });
 }
 
 export async function createConnection(req: Request, res: Response): Promise<void> {
@@ -14,7 +15,7 @@ export async function createConnection(req: Request, res: Response): Promise<voi
     viewerFromReq(req),
     req.body as CreateConnectionBody,
   );
-  res.json(connection);
+  ApiResponse.ok(res, connection);
 }
 
 export async function updateConnection(req: Request, res: Response): Promise<void> {
@@ -23,5 +24,5 @@ export async function updateConnection(req: Request, res: Response): Promise<voi
     req.params.id as string,
     req.body as UpdateConnectionBody,
   );
-  res.json(connection);
+  ApiResponse.ok(res, connection);
 }

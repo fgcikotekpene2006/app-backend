@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 
+import { ApiResponse } from '../../lib/http-response.js';
 import { viewerFromReq } from '../../lib/viewer.js';
 import * as businessesService from './businesses.service.js';
 import type {
@@ -13,7 +14,7 @@ export async function listBusinesses(req: Request, res: Response): Promise<void>
     viewerFromReq(req),
     req.query as BusinessesQuery,
   );
-  res.json({ businesses });
+  ApiResponse.ok(res, { businesses });
 }
 
 export async function createBusiness(req: Request, res: Response): Promise<void> {
@@ -21,7 +22,7 @@ export async function createBusiness(req: Request, res: Response): Promise<void>
     viewerFromReq(req),
     req.body as CreateBusinessBody,
   );
-  res.status(201).json(business);
+  ApiResponse.created(res, business);
 }
 
 export async function addBusinessMedia(req: Request, res: Response): Promise<void> {
@@ -30,5 +31,5 @@ export async function addBusinessMedia(req: Request, res: Response): Promise<voi
     req.params.id as string,
     req.body as AddBusinessMediaBody,
   );
-  res.status(201).json(media);
+  ApiResponse.created(res, media);
 }

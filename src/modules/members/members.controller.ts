@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 
+import { ApiResponse } from '../../lib/http-response.js';
 import { viewerFromReq } from '../../lib/viewer.js';
 import * as membersService from './members.service.js';
 import type { ListMembersQuery } from './members.schemas.js';
@@ -9,10 +10,10 @@ export async function listMembers(req: Request, res: Response): Promise<void> {
     viewerFromReq(req),
     req.query as ListMembersQuery,
   );
-  res.json({ members });
+  ApiResponse.ok(res, { members });
 }
 
 export async function getMember(req: Request, res: Response): Promise<void> {
   const member = await membersService.getMember(viewerFromReq(req), req.params.id as string);
-  res.json(member);
+  ApiResponse.ok(res, member);
 }

@@ -6,6 +6,7 @@ import swaggerUi from 'swagger-ui-express';
 
 import './lib/money.js';
 import { env } from './config/env.js';
+import { ApiResponse } from './lib/http-response.js';
 import { logger } from './lib/logger.js';
 import { generateOpenApiDocument } from './lib/openapi.js';
 import { errorHandler } from './middleware/error-handler.js';
@@ -36,11 +37,11 @@ export function createApp(): Express {
   app.use(rateLimiter);
 
   app.get('/health', (_req, res) => {
-    res.json({ status: 'ok' });
+    ApiResponse.ok(res, { status: 'ok' });
   });
 
   app.get('/v1/openapi.json', (_req, res) => {
-    res.json(generateOpenApiDocument());
+    ApiResponse.ok(res, generateOpenApiDocument());
   });
 
   // Interactive Swagger UI, publicly reachable alongside /health and

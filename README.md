@@ -98,6 +98,12 @@ Rules (enforced by `eslint.config.js` where possible):
   `activity_log` via `src/lib/audit.ts`.
 - Errors are `HttpError(status, code, message)`, rendered by
   `error-handler.ts` as `{ error: { code, message, details } }`.
+- HTTP status codes are never a bare number: `src/lib/http-status.ts`'s
+  `HttpStatus` enum is the one place they're defined. Controllers send
+  successful responses through `src/lib/http-response.ts`'s `ApiResponse`
+  (`.ok`/`.created`/`.accepted`/`.noContent`/`.raw`) rather than calling
+  `res.status(n).json(...)` directly; `HttpError` and `error-handler.ts`
+  build on the same enum for the error path.
 
 ### Caching
 

@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 
+import { ApiResponse } from '../../lib/http-response.js';
 import { viewerFromReq } from '../../lib/viewer.js';
 import * as feedService from './feed.service.js';
 import type {
@@ -11,17 +12,17 @@ import type {
 
 export async function getFeed(req: Request, res: Response): Promise<void> {
   const posts = await feedService.getFeed(viewerFromReq(req), req.query as FeedQuery);
-  res.json({ posts });
+  ApiResponse.ok(res, { posts });
 }
 
 export async function createPost(req: Request, res: Response): Promise<void> {
   const post = await feedService.createPost(viewerFromReq(req), req.body as CreatePostBody);
-  res.status(201).json(post);
+  ApiResponse.created(res, post);
 }
 
 export async function likePost(req: Request, res: Response): Promise<void> {
   const result = await feedService.likePost(viewerFromReq(req), req.params.id as string);
-  res.json(result);
+  ApiResponse.ok(res, result);
 }
 
 export async function createComment(req: Request, res: Response): Promise<void> {
@@ -30,10 +31,10 @@ export async function createComment(req: Request, res: Response): Promise<void> 
     req.params.id as string,
     req.body as CreateCommentBody,
   );
-  res.status(201).json(comment);
+  ApiResponse.created(res, comment);
 }
 
 export async function createReport(req: Request, res: Response): Promise<void> {
   const report = await feedService.createReport(viewerFromReq(req), req.body as CreateReportBody);
-  res.status(201).json(report);
+  ApiResponse.created(res, report);
 }
