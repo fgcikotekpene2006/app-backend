@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { HttpError } from '../../lib/http-error.js';
 
@@ -37,16 +37,32 @@ function post(overrides: Partial<Record<string, unknown>> = {}) {
 
 const findViewerFeedContext = vi.fn();
 const findCandidatePosts = vi.fn();
+const findPostById = vi.fn();
+const findCommentById = vi.fn();
+const likePostRepo = vi.fn();
+const countLikes = vi.fn();
+const createCommentRepo = vi.fn();
 
 vi.mock('./feed.repository.js', () => ({
   findViewerFeedContext,
   findCandidatePosts,
+  findPostById,
+  findCommentById,
+  likePost: likePostRepo,
+  countLikes,
+  createComment: createCommentRepo,
 }));
 
 const { createComment, createPost, createReport, getFeed, likePost } =
   await import('./feed.service.js');
 
 const viewer = { id: 'u1', roles: ['member'] as const };
+
+// Mock call history otherwise accumulates across tests in this file —
+// clear it (not the mockResolvedValue implementations) after each one.
+afterEach(() => {
+  vi.clearAllMocks();
+});
 
 describe('getFeed ranking', () => {
   it('ranks a pinned post above a similar-profile author, above an unrelated one', async () => {
@@ -139,11 +155,109 @@ describe('getFeed ranking', () => {
   });
 });
 
+describe('likePost', () => {
+  it('404s on a post that does not exist', async () => {
+    findPostById.mockResolvedValue(null);
+    await expect(likePost(viewer, 'missing-post')).rejects.toMatchObject({ status: 404 });
+    expect(likePostRepo).not.toHaveBeenCalled();
+  });
+
+  it('is idempotent: liking twice returns the same success shape both times', async () => {
+    findPostById.mockResolvedValue(post());
+    likePostRepo.mockResolvedValue({ postId: 'post-id', userId: viewer.id });
+    countLikes.mockResolvedValue(1);
+
+    const first = await likePost(viewer, 'post-id');
+    const second = await likePost(viewer, 'post-id');
+
+    expect(first).toEqual({ postId: 'post-id', liked: true, likesCount: 1 });
+    expect(second).toEqual(first);
+    // The repository's upsert is what makes this idempotent at the DB
+    // level; the service just has to call it, not special-case retries.
+    expect(likePostRepo).toHaveBeenCalledTimes(2);
+    expect(likePostRepo).toHaveBeenCalledWith('post-id', viewer.id);
+  });
+});
+
+describe('createComment', () => {
+  it('404s on a post that does not exist', async () => {
+    findPostById.mockResolvedValue(null);
+    await expect(createComment(viewer, 'missing-post', { body: 'hi' })).rejects.toMatchObject({
+      status: 404,
+    });
+    expect(createCommentRepo).not.toHaveBeenCalled();
+  });
+
+  it('creates a top-level comment', async () => {
+    findPostById.mockResolvedValue(post());
+    createCommentRepo.mockResolvedValue({
+      id: 'comment-1',
+      postId: 'post-id',
+      authorId: viewer.id,
+      parentId: null,
+      body: 'nice post',
+    });
+
+    const result = await createComment(viewer, 'post-id', { body: 'nice post' });
+
+    expect(result).toEqual({
+      id: 'comment-1',
+      postId: 'post-id',
+      authorId: viewer.id,
+      parentId: null,
+      body: 'nice post',
+    });
+    expect(createCommentRepo).toHaveBeenCalledWith({
+      postId: 'post-id',
+      authorId: viewer.id,
+      parentId: null,
+      body: 'nice post',
+    });
+  });
+
+  it('allows a reply whose parentId is an existing comment on the same post', async () => {
+    findPostById.mockResolvedValue(post());
+    findCommentById.mockResolvedValue({ id: 'comment-1', postId: 'post-id' });
+    createCommentRepo.mockResolvedValue({
+      id: 'comment-2',
+      postId: 'post-id',
+      authorId: viewer.id,
+      parentId: 'comment-1',
+      body: 'a reply',
+    });
+
+    const result = await createComment(viewer, 'post-id', {
+      body: 'a reply',
+      parentId: 'comment-1',
+    });
+
+    expect(result.parentId).toBe('comment-1');
+  });
+
+  it('400s a reply whose parentId does not exist', async () => {
+    findPostById.mockResolvedValue(post());
+    findCommentById.mockResolvedValue(null);
+
+    await expect(
+      createComment(viewer, 'post-id', { body: 'a reply', parentId: 'ghost-comment' }),
+    ).rejects.toMatchObject({ status: 400 });
+    expect(createCommentRepo).not.toHaveBeenCalled();
+  });
+
+  it('400s a reply whose parentId belongs to a different post', async () => {
+    findPostById.mockResolvedValue(post());
+    findCommentById.mockResolvedValue({ id: 'comment-1', postId: 'a-different-post' });
+
+    await expect(
+      createComment(viewer, 'post-id', { body: 'a reply', parentId: 'comment-1' }),
+    ).rejects.toMatchObject({ status: 400 });
+    expect(createCommentRepo).not.toHaveBeenCalled();
+  });
+});
+
 describe('feed.service — remaining endpoints are not implemented yet', () => {
   it('every other endpoint still throws', () => {
     expect(() => createPost(viewer, { kind: 'update', body: 'hi' })).toThrow(HttpError);
-    expect(() => likePost(viewer, 'p1')).toThrow(HttpError);
-    expect(() => createComment(viewer, 'p1', { body: 'hi' })).toThrow(HttpError);
     expect(() =>
       createReport(viewer, { targetType: 'post', targetId: 'p1', reason: 'spam' }),
     ).toThrow(HttpError);

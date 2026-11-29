@@ -5,11 +5,13 @@ import { requirePermission } from '../../middleware/require-permission.js';
 import { validate } from '../../middleware/validate.js';
 import * as feedController from './feed.controller.js';
 import {
+  commentSchema,
   createCommentBodySchema,
   createPostBodySchema,
   createReportBodySchema,
   feedQuerySchema,
   feedResponseSchema,
+  likePostResponseSchema,
   postIdParamSchema,
 } from './feed.schemas.js';
 
@@ -56,11 +58,19 @@ feedRouter.post(
 registry.registerPath({
   method: 'post',
   path: '/posts/{id}/like',
-  description: 'Like a post.',
+  description:
+    'Like a post. Idempotent — liking a post you already liked returns ' +
+    '200 with the current like state instead of erroring.',
   tags: ['feed'],
   security: BEARER_AUTH,
   request: { params: postIdParamSchema },
-  responses: { 501: { description: 'Not implemented' } },
+  responses: {
+    200: {
+      description: 'OK',
+      content: { 'application/json': { schema: likePostResponseSchema } },
+    },
+    404: { description: 'Post not found' },
+  },
 });
 feedRouter.post(
   '/posts/:id/like',
@@ -72,14 +82,22 @@ feedRouter.post(
 registry.registerPath({
   method: 'post',
   path: '/posts/{id}/comments',
-  description: 'Comment on a post.',
+  description:
+    'Comment on a post, or reply to another comment via parentId. Each ' +
+    "call creates a new comment — this is not idempotent, so a client's " +
+    'own retry logic must dedupe (e.g. disable the submit button) rather ' +
+    'than relying on the server to.',
   tags: ['feed'],
   security: BEARER_AUTH,
   request: {
     params: postIdParamSchema,
     body: { content: { 'application/json': { schema: createCommentBodySchema } } },
   },
-  responses: { 501: { description: 'Not implemented' } },
+  responses: {
+    201: { description: 'Created', content: { 'application/json': { schema: commentSchema } } },
+    400: { description: 'parentId does not reference a comment on this post' },
+    404: { description: 'Post not found' },
+  },
 });
 feedRouter.post(
   '/posts/:id/comments',

@@ -92,12 +92,70 @@ export function createPost(_viewer: Viewer, _body: CreatePostBody): never {
   throw HttpError.notImplemented('POST /posts is not implemented yet');
 }
 
-export function likePost(_viewer: Viewer, _postId: string): never {
-  throw HttpError.notImplemented('POST /posts/:id/like is not implemented yet');
+/**
+ * Idempotent: liking a post you've already liked just returns the current
+ * state instead of erroring — a client retrying a timed-out request (or a
+ * double-tap) must not see a failure, and must not double-count the like.
+ */
+export async function likePost(
+  viewer: Viewer,
+  postId: string,
+): Promise<{ postId: string; liked: true; likesCount: number }> {
+  const post = await feedRepository.findPostById(postId);
+  if (!post) {
+    throw HttpError.notFound('Post not found');
+  }
+
+  await feedRepository.likePost(postId, viewer.id);
+  const likesCount = await feedRepository.countLikes(postId);
+
+  return { postId, liked: true, likesCount };
 }
 
-export function createComment(_viewer: Viewer, _postId: string, _body: CreateCommentBody): never {
-  throw HttpError.notImplemented('POST /posts/:id/comments is not implemented yet');
+/**
+ * Each call creates a new comment (or reply, via parentId) — unlike
+ * likePost, this is not naturally idempotent, so a retried request will
+ * create a second comment. What we *do* guard against is bad input
+ * producing a confusing 500: a missing post, or a parentId that doesn't
+ * belong to this post, both render as a clear 4xx.
+ */
+export async function createComment(
+  viewer: Viewer,
+  postId: string,
+  body: CreateCommentBody,
+): Promise<{
+  id: string;
+  postId: string;
+  authorId: string;
+  parentId: string | null;
+  body: string;
+}> {
+  const post = await feedRepository.findPostById(postId);
+  if (!post) {
+    throw HttpError.notFound('Post not found');
+  }
+
+  if (body.parentId) {
+    const parent = await feedRepository.findCommentById(body.parentId);
+    if (!parent || parent.postId !== postId) {
+      throw HttpError.badRequest('parentId must reference an existing comment on this post');
+    }
+  }
+
+  const comment = await feedRepository.createComment({
+    postId,
+    authorId: viewer.id,
+    parentId: body.parentId ?? null,
+    body: body.body,
+  });
+
+  return {
+    id: comment.id,
+    postId: comment.postId,
+    authorId: comment.authorId,
+    parentId: comment.parentId,
+    body: comment.body,
+  };
 }
 
 export function createReport(_viewer: Viewer, _body: CreateReportBody): never {

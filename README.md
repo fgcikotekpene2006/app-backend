@@ -86,7 +86,8 @@ Rules (enforced by `eslint.config.js` where possible):
 
 - A module never imports another module's `*.repository.ts`; go through that
   module's service instead.
-- Only `*.repository.ts` files and `src/lib/prisma.ts` import `@prisma/client`.
+- Only `*.repository.ts` files, `src/lib/prisma.ts`, and `src/lib/prisma-errors.ts`
+  (which maps Prisma error codes to `HttpError`s) import `@prisma/client`.
 - Every `/v1` route declares `requireAuth` + `requirePermission(...)`, except
   `/health`, `/v1/openapi.json`, `/hooks/auth`, and `GET /v1/me` /
   `PATCH /v1/me` (identity-based, not role-gated — a pending member must

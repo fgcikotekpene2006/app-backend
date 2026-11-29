@@ -54,3 +54,19 @@ export const feedResponseSchema = registry.register(
   'FeedResponse',
   z.object({ posts: z.array(postSchema) }),
 );
+
+export const likePostResponseSchema = registry.register(
+  'LikePostResponse',
+  z.object({ postId: z.string().uuid(), liked: z.literal(true), likesCount: z.number().int() }),
+);
+
+export const commentSchema = registry.register(
+  'Comment',
+  z.object({
+    id: z.string().uuid(),
+    postId: z.string().uuid(),
+    authorId: z.string().uuid(),
+    parentId: z.string().uuid().nullable(),
+    body: z.string(),
+  }),
+);

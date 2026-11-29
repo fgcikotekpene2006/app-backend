@@ -18,16 +18,18 @@ export function createPost(req: Request, _res: Response): void {
   feedService.createPost(viewerFromReq(req), req.body as CreatePostBody);
 }
 
-export function likePost(req: Request, _res: Response): void {
-  feedService.likePost(viewerFromReq(req), req.params.id as string);
+export async function likePost(req: Request, res: Response): Promise<void> {
+  const result = await feedService.likePost(viewerFromReq(req), req.params.id as string);
+  res.json(result);
 }
 
-export function createComment(req: Request, _res: Response): void {
-  feedService.createComment(
+export async function createComment(req: Request, res: Response): Promise<void> {
+  const comment = await feedService.createComment(
     viewerFromReq(req),
     req.params.id as string,
     req.body as CreateCommentBody,
   );
+  res.status(201).json(comment);
 }
 
 export function createReport(req: Request, _res: Response): void {

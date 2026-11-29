@@ -27,6 +27,10 @@ export class HttpError extends Error {
     return new HttpError(404, 'NOT_FOUND', message);
   }
 
+  static conflict(message = 'Conflict', details?: unknown): HttpError {
+    return new HttpError(409, 'CONFLICT', message, details);
+  }
+
   static badRequest(message = 'Bad request', details?: unknown): HttpError {
     return new HttpError(400, 'BAD_REQUEST', message, details);
   }

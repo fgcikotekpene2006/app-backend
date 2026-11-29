@@ -17,7 +17,18 @@ export async function reviewMembershipRequest(
     throw HttpError.notFound('Membership request not found');
   }
   if (existing.status !== 'pending') {
-    throw HttpError.badRequest('Membership request has already been reviewed');
+    // Idempotent replay: a client retrying the same decision (e.g. after
+    // a timed-out response whose write actually succeeded) gets the
+    // current record back, not an error. Only a genuinely conflicting
+    // decision — someone trying to flip an already-reviewed request the
+    // other way — is a real error, and a 409 rather than a 400: the
+    // request itself was well-formed, it just can't apply right now.
+    if (existing.status === body.decision) {
+      return existing;
+    }
+    throw HttpError.conflict(
+      `Membership request was already ${existing.status}; cannot change it to ${body.decision}`,
+    );
   }
 
   if (body.decision === 'approved') {

@@ -3,6 +3,7 @@ import { ZodError } from 'zod';
 
 import { HttpError } from '../lib/http-error.js';
 import { logger } from '../lib/logger.js';
+import { mapPrismaError } from '../lib/prisma-errors.js';
 
 interface ErrorBody {
   error: {
@@ -12,15 +13,28 @@ interface ErrorBody {
   };
 }
 
+function sendHttpError(res: Response, req: Request, err: HttpError): void {
+  const body: ErrorBody = {
+    error: { code: err.code, message: err.message, details: err.details },
+  };
+  if (err.status >= 500) {
+    logger.error({ err, reqId: req.id }, 'request failed');
+  }
+  res.status(err.status).json(body);
+}
+
 export function errorHandler(err: unknown, req: Request, res: Response, _next: NextFunction): void {
   if (err instanceof HttpError) {
-    const body: ErrorBody = {
-      error: { code: err.code, message: err.message, details: err.details },
-    };
-    if (err.status >= 500) {
-      logger.error({ err, reqId: req.id }, 'request failed');
-    }
-    res.status(err.status).json(body);
+    sendHttpError(res, req, err);
+    return;
+  }
+
+  // A route that let a raw Prisma error bubble up (a unique-constraint hit
+  // not pre-checked in the service, a stale update/delete target, ...)
+  // still renders as a meaningful 4xx instead of a generic 500.
+  const prismaError = mapPrismaError(err);
+  if (prismaError) {
+    sendHttpError(res, req, prismaError);
     return;
   }
 

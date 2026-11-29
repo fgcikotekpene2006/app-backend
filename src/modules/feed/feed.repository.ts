@@ -65,3 +65,39 @@ export function findCandidatePosts(kinds: PostKind[] | undefined) {
     },
   });
 }
+
+export function findPostById(id: string) {
+  return prisma.post.findUnique({ where: { id } });
+}
+
+export function findCommentById(id: string) {
+  return prisma.postComment.findUnique({ where: { id } });
+}
+
+export function countLikes(postId: string) {
+  return prisma.postLike.count({ where: { postId } });
+}
+
+/**
+ * Idempotent by construction: liking the same post twice is a no-op, not
+ * an error — `upsert` on the (postId, userId) composite key means a
+ * retried/duplicate "like" request ends at the same state either way.
+ */
+export function likePost(postId: string, userId: string) {
+  return prisma.postLike.upsert({
+    where: { postId_userId: { postId, userId } },
+    update: {},
+    create: { postId, userId },
+  });
+}
+
+export interface CreateCommentInput {
+  postId: string;
+  authorId: string;
+  parentId: string | null;
+  body: string;
+}
+
+export function createComment(data: CreateCommentInput) {
+  return prisma.postComment.create({ data });
+}

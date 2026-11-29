@@ -76,7 +76,13 @@ export default [
     },
   },
   {
-    files: ['**/*.repository.ts', 'src/lib/prisma.ts', 'prisma/seed.ts'],
+    files: [
+      '**/*.repository.ts',
+      'src/lib/prisma.ts',
+      'src/lib/prisma-errors.ts',
+      'src/lib/prisma-errors.test.ts',
+      'prisma/seed.ts',
+    ],
     rules: {
       'no-restricted-imports': 'off',
     },

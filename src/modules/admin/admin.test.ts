@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const pendingRequest = { id: 'req-1', userId: 'user-1', status: 'pending' as const };
 const approvedRequest = { ...pendingRequest, status: 'approved' as const };
@@ -31,6 +31,17 @@ vi.mock('../../middleware/load-member.js', () => ({ invalidateMemberCache }));
 const { reviewMembershipRequest } = await import('./admin.service.js');
 
 describe('admin.service reviewMembershipRequest', () => {
+  beforeEach(() => {
+    // Clear call history (not the mockResolvedValue implementations set
+    // above) so "not.toHaveBeenCalled" assertions aren't polluted by
+    // earlier tests in this file.
+    vi.clearAllMocks();
+    findMembershipRequestById.mockResolvedValue(pendingRequest);
+    approveMembershipRequest.mockResolvedValue(approvedRequest);
+    rejectMembershipRequest.mockResolvedValue({ ...pendingRequest, status: 'rejected' });
+    send.mockResolvedValue('job-1');
+  });
+
   it('approving sets status active, adds the member role, logs activity and emails approval', async () => {
     const result = await reviewMembershipRequest('reviewer-1', 'req-1', { decision: 'approved' });
 
@@ -50,10 +61,24 @@ describe('admin.service reviewMembershipRequest', () => {
     expect(result.status).toBe('approved');
   });
 
-  it('rejects an already-reviewed request', async () => {
+  it('replaying the same decision on an already-reviewed request is idempotent, not an error', async () => {
     findMembershipRequestById.mockResolvedValueOnce(approvedRequest);
+
+    const result = await reviewMembershipRequest('reviewer-1', 'req-1', { decision: 'approved' });
+
+    expect(result).toBe(approvedRequest);
+    // A replay must not re-run side effects — no duplicate activity_log
+    // entry or a second approval email for the same decision.
+    expect(approveMembershipRequest).not.toHaveBeenCalled();
+    expect(logActivity).not.toHaveBeenCalled();
+  });
+
+  it('409s a conflicting decision on an already-reviewed request', async () => {
+    findMembershipRequestById.mockResolvedValueOnce(approvedRequest);
+
     await expect(
-      reviewMembershipRequest('reviewer-1', 'req-1', { decision: 'approved' }),
-    ).rejects.toThrow('already been reviewed');
+      reviewMembershipRequest('reviewer-1', 'req-1', { decision: 'rejected' }),
+    ).rejects.toMatchObject({ status: 409 });
+    expect(rejectMembershipRequest).not.toHaveBeenCalled();
   });
 });
