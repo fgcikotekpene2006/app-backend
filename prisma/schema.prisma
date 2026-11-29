@@ -1,0 +1,634 @@
+// FGC Ikot Ekpene '06 Network — data model.
+// Conventions: uuid ids (gen_random_uuid outside of identity-linked rows),
+// created_at/updated_at timestamptz, snake_case tables via @@map, amounts
+// stored as *_kobo BigInt (never floats).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum MemberStatus {
+  pending
+  active
+  suspended
+
+  @@map("member_status")
+}
+
+enum AppRole {
+  member
+  admin
+  finance
+  super
+
+  @@map("app_role")
+}
+
+enum Stream {
+  science
+  arts
+  commercial
+
+  @@map("stream")
+}
+
+enum Visibility {
+  members
+  hidden
+
+  @@map("visibility")
+}
+
+enum ChapterKind {
+  hq
+  active
+  diaspora
+  emerging
+
+  @@map("chapter_kind")
+}
+
+enum PostKind {
+  announcement
+  memory
+  event
+  update
+  opportunity
+
+  @@map("post_kind")
+}
+
+enum EventType {
+  meeting
+  chapter
+  reunion
+
+  @@map("event_type")
+}
+
+enum RsvpStatus {
+  going
+  maybe
+  not_going
+
+  @@map("rsvp_status")
+}
+
+enum AlbumCategory {
+  school_days
+  reunions
+  projects
+
+  @@map("album_category")
+}
+
+enum ReviewStatus {
+  pending
+  approved
+  rejected
+
+  @@map("review_status")
+}
+
+enum PaymentStatus {
+  pending
+  confirmed
+  rejected
+
+  @@map("payment_status")
+}
+
+enum PaymentSource {
+  member
+  finance
+
+  @@map("payment_source")
+}
+
+enum DuesKind {
+  annual
+  levy
+  project
+  welfare
+
+  @@map("dues_kind")
+}
+
+enum ProjectStatus {
+  planned
+  ongoing
+  done
+
+  @@map("project_status")
+}
+
+enum RecordKind {
+  achievement
+  future_plan
+  milestone
+
+  @@map("record_kind")
+}
+
+enum ConnectionStatus {
+  requested
+  connected
+  declined
+
+  @@map("connection_status")
+}
+
+enum ReportStatus {
+  open
+  actioned
+  dismissed
+
+  @@map("report_status")
+}
+
+// ---------------------------------------------------------------------------
+// Identity & cohort
+// ---------------------------------------------------------------------------
+
+/// Mirrors auth.users 1:1 — id is the Supabase auth user id, never generated here.
+model Profile {
+  id                     String       @id @db.Uuid
+  cohortId               String?      @map("cohort_id") @db.Uuid
+  fullName               String       @map("full_name")
+  arm                    String?
+  stream                 Stream?
+  house                  String?
+  profession             String?
+  city                   String?
+  country                String?
+  bio                    String?
+  phone                  String?
+  avatarPath             String?      @map("avatar_path")
+  emailVisibility        Visibility   @default(members) @map("email_visibility")
+  phoneVisibility        Visibility   @default(members) @map("phone_visibility")
+  cityVisibility         Visibility   @default(members) @map("city_visibility")
+  professionVisibility   Visibility   @default(members) @map("profession_visibility")
+  status                 MemberStatus @default(pending)
+  createdAt              DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt              DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+
+  cohort                 Cohort?            @relation(fields: [cohortId], references: [id])
+  roles                  UserRole[]         @relation("ProfileRoles")
+  rolesGranted           UserRole[]         @relation("RoleGrantedBy")
+  chapters               MemberChapter[]
+  ledChapters            Chapter[]          @relation("ChapterLead")
+  sentConnections        Connection[]       @relation("ConnectionRequester")
+  receivedConnections    Connection[]       @relation("ConnectionAddressee")
+  membershipRequest      MembershipRequest? @relation("MembershipRequestUser")
+  reviewedRequests       MembershipRequest[] @relation("MembershipRequestReviewer")
+  activityLogEntries     ActivityLog[]      @relation("ActivityLogActor")
+  settingsUpdated        Setting[]          @relation("SettingUpdatedBy")
+  posts                  Post[]             @relation("PostAuthor")
+  comments               PostComment[]      @relation("CommentAuthor")
+  likes                  PostLike[]         @relation("PostLikeUser")
+  reports                Report[]           @relation("ReportReporter")
+  resolvedReports         Report[]          @relation("ReportResolver")
+  createdEvents          Event[]            @relation("EventCreatedBy")
+  rsvps                  EventRsvp[]        @relation("RsvpUser")
+  uploadedPhotos         Photo[]            @relation("PhotoUploadedBy")
+  businesses             Business[]         @relation("BusinessOwner")
+  reviewedBusinesses     Business[]         @relation("BusinessReviewer")
+  payments               Payment[]          @relation("PaymentMember")
+  recordedPayments       Payment[]          @relation("PaymentRecordedBy")
+  confirmedPayments      Payment[]          @relation("PaymentConfirmedBy")
+  executiveTerms         ExecutiveTerm[]    @relation("ExecutiveTermProfile")
+  createdActivityRecords ActivityRecord[]   @relation("ActivityRecordCreatedBy")
+
+  @@map("profiles")
+}
+
+model Cohort {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  graduationYear Int      @map("graduation_year")
+  entryYear      Int      @map("entry_year")
+  classSetName   String   @map("class_set_name")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  profiles   Profile[]
+  events     Event[]
+  albums     Album[]
+  duesItems  DuesItem[]
+
+  @@map("cohorts")
+}
+
+model UserRole {
+  userId    String   @map("user_id") @db.Uuid
+  role      AppRole
+  grantedBy String?  @map("granted_by") @db.Uuid
+  grantedAt DateTime @default(now()) @map("granted_at") @db.Timestamptz
+
+  profile  Profile  @relation("ProfileRoles", fields: [userId], references: [id], onDelete: Cascade)
+  grantor  Profile? @relation("RoleGrantedBy", fields: [grantedBy], references: [id], onDelete: SetNull)
+
+  @@id([userId, role])
+  @@map("user_roles")
+}
+
+model Connection {
+  requesterId  String           @map("requester_id") @db.Uuid
+  addresseeId  String           @map("addressee_id") @db.Uuid
+  status       ConnectionStatus @default(requested)
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime         @updatedAt @map("updated_at") @db.Timestamptz
+
+  requester Profile @relation("ConnectionRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  addressee Profile @relation("ConnectionAddressee", fields: [addresseeId], references: [id], onDelete: Cascade)
+
+  @@id([requesterId, addresseeId])
+  @@map("connections")
+}
+
+model MembershipRequest {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String       @unique @map("user_id") @db.Uuid
+  answers        Json
+  vouchedByName  String?      @map("vouched_by_name")
+  status         ReviewStatus @default(pending)
+  reviewedBy     String?      @map("reviewed_by") @db.Uuid
+  reviewedAt     DateTime?    @map("reviewed_at") @db.Timestamptz
+  note           String?
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+
+  user     Profile  @relation("MembershipRequestUser", fields: [userId], references: [id], onDelete: Cascade)
+  reviewer Profile? @relation("MembershipRequestReviewer", fields: [reviewedBy], references: [id], onDelete: SetNull)
+
+  @@map("membership_requests")
+}
+
+model ActivityLog {
+  id       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actorId  String?  @map("actor_id") @db.Uuid
+  action   String
+  entity   String
+  entityId String   @map("entity_id")
+  isPublic Boolean  @default(false) @map("is_public")
+  at       DateTime @default(now()) @db.Timestamptz
+
+  actor Profile? @relation("ActivityLogActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@map("activity_log")
+}
+
+model Setting {
+  key       String   @id
+  value     Json
+  updatedBy String?  @map("updated_by") @db.Uuid
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  updater Profile? @relation("SettingUpdatedBy", fields: [updatedBy], references: [id], onDelete: SetNull)
+
+  @@map("settings")
+}
+
+// ---------------------------------------------------------------------------
+// Chapters
+// ---------------------------------------------------------------------------
+
+model Chapter {
+  id        String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name      String
+  city      String?
+  country   String?
+  kind      ChapterKind
+  leadId    String?     @map("lead_id") @db.Uuid
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime    @updatedAt @map("updated_at") @db.Timestamptz
+
+  lead    Profile?        @relation("ChapterLead", fields: [leadId], references: [id], onDelete: SetNull)
+  members MemberChapter[]
+  events  Event[]
+
+  @@map("chapters")
+}
+
+/// A partial unique index enforcing one is_home=true row per profile is
+/// added via a follow-up migration (Prisma cannot express partial unique
+/// indexes declaratively): see prisma/sql/rls.sql for the backstop and the
+/// generated migration's manual addendum.
+model MemberChapter {
+  profileId String   @map("profile_id") @db.Uuid
+  chapterId String   @map("chapter_id") @db.Uuid
+  isHome    Boolean  @default(false) @map("is_home")
+  joinedAt  DateTime @default(now()) @map("joined_at") @db.Timestamptz
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  chapter Chapter @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+
+  @@id([profileId, chapterId])
+  @@map("member_chapters")
+}
+
+// ---------------------------------------------------------------------------
+// Feed
+// ---------------------------------------------------------------------------
+
+model Post {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  authorId   String   @map("author_id") @db.Uuid
+  kind       PostKind
+  body       String
+  isOfficial Boolean  @default(false) @map("is_official")
+  isPinned   Boolean  @default(false) @map("is_pinned")
+  eventId    String?  @map("event_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  author   Profile       @relation("PostAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  event    Event?        @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  comments PostComment[]
+  likes    PostLike[]
+
+  @@map("posts")
+}
+
+model PostComment {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  postId    String   @map("post_id") @db.Uuid
+  authorId  String   @map("author_id") @db.Uuid
+  parentId  String?  @map("parent_id") @db.Uuid
+  body      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  post    Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author  Profile       @relation("CommentAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  parent  PostComment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies PostComment[] @relation("CommentReplies")
+
+  @@map("post_comments")
+}
+
+model PostLike {
+  postId    String   @map("post_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  post Post    @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user Profile @relation("PostLikeUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([postId, userId])
+  @@map("post_likes")
+}
+
+model Report {
+  id         String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  targetType String       @map("target_type")
+  targetId   String       @map("target_id")
+  reporterId String       @map("reporter_id") @db.Uuid
+  reason     String
+  details    String?
+  status     ReportStatus @default(open)
+  resolvedBy String?      @map("resolved_by") @db.Uuid
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+
+  reporter Profile  @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  resolver Profile? @relation("ReportResolver", fields: [resolvedBy], references: [id], onDelete: SetNull)
+
+  @@map("reports")
+}
+
+// ---------------------------------------------------------------------------
+// Events
+// ---------------------------------------------------------------------------
+
+model Event {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title       String
+  type        EventType
+  startsAt    DateTime  @map("starts_at") @db.Timestamptz
+  endsAt      DateTime? @map("ends_at") @db.Timestamptz
+  venue       String?
+  isOnline    Boolean   @default(false) @map("is_online")
+  cohortId    String?   @map("cohort_id") @db.Uuid
+  chapterId   String?   @map("chapter_id") @db.Uuid
+  description String?
+  createdBy   String    @map("created_by") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  cohort  Cohort?     @relation(fields: [cohortId], references: [id], onDelete: SetNull)
+  chapter Chapter?    @relation(fields: [chapterId], references: [id], onDelete: SetNull)
+  creator Profile     @relation("EventCreatedBy", fields: [createdBy], references: [id])
+  rsvps   EventRsvp[]
+  posts   Post[]
+  albums  Album[]
+
+  @@map("events")
+}
+
+model EventRsvp {
+  eventId   String     @map("event_id") @db.Uuid
+  userId    String     @map("user_id") @db.Uuid
+  status    RsvpStatus @default(going)
+  guests    Int        @default(0)
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime   @updatedAt @map("updated_at") @db.Timestamptz
+
+  event Event   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user  Profile @relation("RsvpUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([eventId, userId])
+  @@map("event_rsvps")
+}
+
+// ---------------------------------------------------------------------------
+// Gallery
+// ---------------------------------------------------------------------------
+
+model Album {
+  id          String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title       String
+  category    AlbumCategory
+  eventId     String?       @map("event_id") @db.Uuid
+  cohortId    String?       @map("cohort_id") @db.Uuid
+  periodLabel String?       @map("period_label")
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+
+  event  Event?  @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  cohort Cohort? @relation(fields: [cohortId], references: [id], onDelete: SetNull)
+  photos Photo[]
+
+  @@map("albums")
+}
+
+model Photo {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  albumId     String   @map("album_id") @db.Uuid
+  uploadedBy  String   @map("uploaded_by") @db.Uuid
+  storagePath String   @map("storage_path")
+  caption     String?
+  takenYear   Int?     @map("taken_year")
+  classSet    String?  @map("class_set")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  album    Album     @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  uploader Profile   @relation("PhotoUploadedBy", fields: [uploadedBy], references: [id])
+  projects Project[]
+
+  @@map("photos")
+}
+
+// ---------------------------------------------------------------------------
+// Businesses
+// ---------------------------------------------------------------------------
+
+model Business {
+  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId     String       @map("owner_id") @db.Uuid
+  name        String
+  category    String
+  services    String?
+  description String?
+  contact     String?
+  status      ReviewStatus @default(pending)
+  reviewedBy  String?      @map("reviewed_by") @db.Uuid
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+
+  owner    Profile        @relation("BusinessOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  reviewer Profile?       @relation("BusinessReviewer", fields: [reviewedBy], references: [id], onDelete: SetNull)
+  media    BusinessMedia[]
+  testimonials Testimonial[]
+
+  @@map("businesses")
+}
+
+model BusinessMedia {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  businessId  String   @map("business_id") @db.Uuid
+  storagePath String   @map("storage_path")
+  caption     String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@map("business_media")
+}
+
+model Testimonial {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  businessId String   @map("business_id") @db.Uuid
+  authorName String   @map("author_name")
+  body       String
+  isVisible  Boolean  @default(true) @map("is_visible")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@map("testimonials")
+}
+
+// ---------------------------------------------------------------------------
+// Dues & payments
+// ---------------------------------------------------------------------------
+
+model DuesItem {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  label      String
+  kind       DuesKind
+  amountKobo BigInt    @map("amount_kobo")
+  cohortId   String?   @map("cohort_id") @db.Uuid
+  dueDate    DateTime? @map("due_date") @db.Timestamptz
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  cohort   Cohort?   @relation(fields: [cohortId], references: [id], onDelete: SetNull)
+  payments Payment[]
+
+  @@map("dues_items")
+}
+
+model Payment {
+  id           String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  memberId     String        @map("member_id") @db.Uuid
+  duesItemId   String?       @map("dues_item_id") @db.Uuid
+  amountKobo   BigInt        @map("amount_kobo")
+  bankRef      String        @unique @map("bank_ref")
+  paidOn       DateTime?     @map("paid_on") @db.Timestamptz
+  proofPath    String?       @map("proof_path")
+  source       PaymentSource @default(member)
+  status       PaymentStatus @default(pending)
+  recordedBy   String?       @map("recorded_by") @db.Uuid
+  confirmedBy  String?       @map("confirmed_by") @db.Uuid
+  confirmedAt  DateTime?     @map("confirmed_at") @db.Timestamptz
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+
+  member    Profile   @relation("PaymentMember", fields: [memberId], references: [id], onDelete: Cascade)
+  duesItem  DuesItem? @relation(fields: [duesItemId], references: [id], onDelete: SetNull)
+  recorder  Profile?  @relation("PaymentRecordedBy", fields: [recordedBy], references: [id], onDelete: SetNull)
+  confirmer Profile?  @relation("PaymentConfirmedBy", fields: [confirmedBy], references: [id], onDelete: SetNull)
+
+  @@map("payments")
+}
+
+// ---------------------------------------------------------------------------
+// Activities, leadership & projects
+// ---------------------------------------------------------------------------
+
+model ExecutiveTerm {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  profileId   String?   @map("profile_id") @db.Uuid
+  displayName String    @map("display_name")
+  office      String
+  termStart   DateTime  @map("term_start") @db.Timestamptz
+  termEnd     DateTime? @map("term_end") @db.Timestamptz
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  profile Profile? @relation("ExecutiveTermProfile", fields: [profileId], references: [id], onDelete: SetNull)
+
+  @@map("executive_terms")
+}
+
+model Project {
+  id           String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name         String
+  status       ProjectStatus @default(planned)
+  description  String?
+  coverPhotoId String?       @map("cover_photo_id") @db.Uuid
+  raisedKobo   BigInt        @default(0) @map("raised_kobo")
+  targetKobo   BigInt?       @map("target_kobo")
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+
+  coverPhoto Photo? @relation(fields: [coverPhotoId], references: [id], onDelete: SetNull)
+
+  @@map("projects")
+}
+
+model ActivityRecord {
+  id         String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kind       RecordKind
+  title      String
+  body       String?
+  happenedOn DateTime?  @map("happened_on") @db.Timestamptz
+  createdBy  String     @map("created_by") @db.Uuid
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime   @updatedAt @map("updated_at") @db.Timestamptz
+
+  creator Profile @relation("ActivityRecordCreatedBy", fields: [createdBy], references: [id])
+
+  @@map("activity_records")
+}
